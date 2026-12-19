@@ -211,36 +211,48 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-2 mt-5">
-                {tipoVehiculo && (
-                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
-                    <CarFront className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    {tipoVehiculo}
-                  </span>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-5">
+                {anio && (
+                  <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-gray-100 dark:bg-gray-700/70 text-gray-800 dark:text-gray-100 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <Calendar className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                    <div className="leading-tight">
+                      <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">Año</span>
+                      <span>{anio}</span>
+                    </div>
+                  </div>
                 )}
                 {kilometraje ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
-                    <Gauge className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    {Number(kilometraje).toLocaleString('es-CL')} km
-                  </span>
+                  <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-gray-100 dark:bg-gray-700/70 text-gray-800 dark:text-gray-100 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <Gauge className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                    <div className="leading-tight min-w-0">
+                      <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">Km</span>
+                      <span className="truncate">{Number(kilometraje).toLocaleString('es-CL')} km</span>
+                    </div>
+                  </div>
                 ) : null}
-                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-600 dark:text-gray-300 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
-                  <Eye className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
-                  {visitas.toLocaleString('es-CL')} {visitas === 1 ? 'visita' : 'visitas'}
-                </span>
+                {tipoVehiculo && (
+                  <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-gray-100 dark:bg-gray-700/70 text-gray-800 dark:text-gray-100 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <CarFront className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                    <div className="leading-tight min-w-0">
+                      <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">Tipo</span>
+                      <span className="truncate">{tipoVehiculo}</span>
+                    </div>
+                  </div>
+                )}
+                <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-600 dark:text-gray-300 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                  <Eye className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                  <div className="leading-tight">
+                    <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">Visitas</span>
+                    <span>{visitas.toLocaleString('es-CL')} {visitas === 1 ? 'visita' : 'visitas'}</span>
+                  </div>
+                </div>
               </div>
-
-              {vehiculo.comercial?.descripcion && (
-                <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 mt-5 line-clamp-3 leading-relaxed">
-                  {vehiculo.comercial.descripcion}
-                </p>
-              )}
             </div>
 
-            <div className="mt-8 pt-5 border-t border-gray-200/80 dark:border-gray-700/80 flex flex-wrap items-end justify-between gap-4">
+            <div className="mt-6 sm:mt-8 pt-5 border-t border-gray-200/80 dark:border-gray-700/80 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-0.5">
-                  Precio
+                  Valor
                 </p>
                 {precioFormatted ? (
                   <div className="flex items-baseline gap-2 flex-wrap">
