@@ -170,6 +170,20 @@ export default function VehicleDetail() {
               className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300"
             />
 
+            {/* Notas importantes en la foto principal */}
+            {selectedIndex === 0 && Array.isArray(vehiculo.etiquetas) && vehiculo.etiquetas.length > 0 && (
+              <div className="absolute top-3 left-3 right-14 flex flex-wrap gap-2 z-10 pointer-events-none">
+                {vehiculo.etiquetas.map((tag) => (
+                  <span
+                    key={tag}
+                    className="bg-amber-400/95 text-neutral-950 text-xs font-black uppercase tracking-wide px-3 py-1 rounded-lg shadow-md border border-amber-300/60"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Botón ampliar */}
             <button
               type="button"

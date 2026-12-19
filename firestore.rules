@@ -33,6 +33,7 @@ service cloud.firestore {
     //   - comercial: map | null (optional, keys: tituloPublicacion, descripcion, precio, masIva)
     //   - publicaciones: map | null (optional, keys: webNativa, mercadoLibre, autosUsados, fbMarketplace; each string <= 2000 chars or null)
     //   - fotos: list (optional, <= 100 items)
+    //   - etiquetas: list (optional, <= 10 items, each string <= 40 chars)
     //   - documento: string | null (optional, <= 2000 chars)
     //   - pagoPublicacion: bool (optional)
     //   - fechaIngreso: timestamp | string (optional; string <= 64 chars for legacy docs; immutable on update for non-superadmin)
@@ -216,6 +217,7 @@ service cloud.firestore {
         'comercial',
         'publicaciones',
         'fotos',
+        'etiquetas',
         'documento',
         'pagoPublicacion',
         'fechaIngreso',
@@ -284,6 +286,26 @@ service cloud.firestore {
         && (fotos.size() == 0 || (fotos[0] is string && fotos[0].size() <= 2000));
     }
 
+    function isValidEtiquetaItem(tags, idx) {
+      return tags.size() <= idx
+        || (tags[idx] is string && tags[idx].size() <= 40);
+    }
+
+    function isValidEtiquetasList(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && isValidEtiquetaItem(tags, 0)
+        && isValidEtiquetaItem(tags, 1)
+        && isValidEtiquetaItem(tags, 2)
+        && isValidEtiquetaItem(tags, 3)
+        && isValidEtiquetaItem(tags, 4)
+        && isValidEtiquetaItem(tags, 5)
+        && isValidEtiquetaItem(tags, 6)
+        && isValidEtiquetaItem(tags, 7)
+        && isValidEtiquetaItem(tags, 8)
+        && isValidEtiquetaItem(tags, 9);
+    }
+
     function isValidFechaIngreso(val) {
       return val is timestamp
         || (val is string && val.size() <= 64);
@@ -295,6 +317,7 @@ service cloud.firestore {
         && (!('comercial' in data) || data.comercial == null || isValidComercialMap(data.comercial))
         && (!('publicaciones' in data) || data.publicaciones == null || isValidPublicacionesMap(data.publicaciones))
         && (!('fotos' in data) || isValidFotosList(data.fotos))
+        && (!('etiquetas' in data) || isValidEtiquetasList(data.etiquetas))
         && isValidOptionalNullableString(data, 'documento', 2000)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
         && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso))

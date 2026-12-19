@@ -547,14 +547,14 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Grilla de vehículos */}
+      {/* Listado horizontal de vehículos */}
       {loading && vehiculos.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
           <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vehículos...</p>
         </div>
       ) : sortedVehiculos.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+        <div className="flex flex-col gap-5">
           {sortedVehiculos.map((vehiculo) => (
             <VehicleCard
               key={vehiculo.id}
