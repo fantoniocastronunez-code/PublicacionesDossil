@@ -40,12 +40,12 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
     : null;
 
   // Vista pública de compra-venta (sin sesión o sin permisos de equipo):
-  // Solo foto, marca, modelo, año y precio. Sin pagado/no pagado ni datos internos.
+  // Solo foto, marca (destacada), modelo, año y precio. Sin pagado/no pagado ni datos internos.
   if (!isStaff) {
     return (
       <Link
         to={`/vehiculo/${vehiculo.id}`}
-        className="group bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 flex flex-col h-full transform hover:-translate-y-1"
+        className="group bg-white dark:bg-gray-800/95 rounded-2xl shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 border border-gray-200 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 overflow-hidden transition-all duration-300 flex flex-col h-full transform hover:-translate-y-1"
       >
         <div className="relative aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900">
           <img
@@ -54,55 +54,58 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          {anio && (
-            <span className="absolute bottom-3 left-3 bg-gray-900/80 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">
-              {anio}
-            </span>
-          )}
+          <div className="inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/30 to-transparent absolute opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
         </div>
 
-        <div className="p-4 sm:p-5 flex-grow flex flex-col">
-          {marca && (
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-0.5 truncate">
-              {marca}
+        <div className="p-5 flex-grow flex flex-col">
+          <div className="flex items-start justify-between gap-2.5">
+            <h3
+              className="text-xl sm:text-2xl font-black uppercase tracking-tight text-gray-900 dark:text-white leading-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words"
+              title={marca || marcaModelo}
+            >
+              {marca || marcaModelo}
+            </h3>
+            {anio && (
+              <span className="shrink-0 inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-600/70 mt-0.5">
+                <Calendar className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                {anio}
+              </span>
+            )}
+          </div>
+
+          {marca && modelo && (
+            <p
+              className="text-sm sm:text-base font-semibold text-gray-500 dark:text-gray-300/85 mt-1 line-clamp-2"
+              title={modelo}
+            >
+              {modelo}
             </p>
           )}
-          <h3
-            className="text-lg font-extrabold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
-            title={marcaModelo}
-          >
-            {modelo || marcaModelo}
-          </h3>
 
-          {anio && (
-            <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 mt-1.5">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Año {anio}</span>
-            </div>
-          )}
-
-          <div className="mt-auto pt-4 border-t border-gray-100 dark:border-gray-700/70 flex items-end justify-between gap-2">
-            <div>
-              {precioFormatted ? (
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                    {precioFormatted}
-                  </span>
-                  {vehiculo.comercial?.masIva && (
-                    <span className="text-[11px] font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
-                      + IVA
+          <div className="mt-auto pt-4">
+            <div className="border-t border-gray-100 dark:border-gray-700/70 pt-3.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                {precioFormatted ? (
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                      {precioFormatted}
                     </span>
-                  )}
-                </div>
-              ) : (
-                <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">
-                  Consultar precio
-                </span>
-              )}
+                    {vehiculo.comercial?.masIva && (
+                      <span className="text-[11px] font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">
+                        + IVA
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">
+                    Consultar precio
+                  </span>
+                )}
+              </div>
+              <span className="shrink-0 w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-700/70 group-hover:bg-indigo-600 text-gray-500 dark:text-gray-300 group-hover:text-white flex items-center justify-center transition-colors">
+                <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <span className="shrink-0 w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-700/60 group-hover:bg-indigo-600 text-gray-500 dark:text-gray-300 group-hover:text-white flex items-center justify-center transition-colors">
-              <ArrowRight className="w-4 h-4" />
-            </span>
           </div>
         </div>
       </Link>

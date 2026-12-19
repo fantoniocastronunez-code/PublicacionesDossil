@@ -249,7 +249,7 @@ export default function VehicleDetail() {
         <div className="space-y-6">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
             {marca && (
-              <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
+              <p className="text-lg sm:text-xl font-black uppercase tracking-tight text-indigo-600 dark:text-indigo-400 mb-0.5">
                 {marca}
               </p>
             )}
