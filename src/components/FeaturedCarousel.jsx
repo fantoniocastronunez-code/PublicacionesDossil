@@ -102,7 +102,9 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
   const tipoVehiculo = vehiculo.fichaTecnica?.tipoVehiculo || '';
   const tipoCarroceria = vehiculo.fichaTecnica?.tipoCarroceria || '';
   const capacidadCarga = vehiculo.fichaTecnica?.capacidadCarga || '';
+  const cantidadPallets = vehiculo.fichaTecnica?.cantidadPallets || '';
   const tieneEquipoFrio = Boolean(vehiculo.fichaTecnica?.tieneEquipoFrio);
+  const marcaEquipoFrio = vehiculo.fichaTecnica?.marcaEquipoFrio || '';
   const temperaturaFrio = vehiculo.fichaTecnica?.temperaturaFrio || '';
   const kilometraje = vehiculo.fichaTecnica?.kilometraje;
   const visitas = Number(vehiculo.visitas || 0);
@@ -261,12 +263,25 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                     </div>
                   </div>
                 )}
+                {cantidadPallets && (
+                  <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-gray-100 dark:bg-gray-700/70 text-gray-800 dark:text-gray-100 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <Package className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400 shrink-0" />
+                    <div className="leading-tight min-w-0">
+                      <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">Pallets</span>
+                      <span className="tabular-nums truncate">
+                        {cantidadPallets} {Number(cantidadPallets) === 1 ? 'pallet' : 'pallets'}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 {tieneEquipoFrio && (
                   <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-800/60">
                     <Snowflake className="w-4 h-4 text-sky-500 shrink-0" />
                     <div className="leading-tight min-w-0">
                       <span className="block text-[10px] uppercase font-bold tracking-wider text-sky-500/80 sm:hidden">Frío</span>
-                      <span className="truncate">Frío{temperaturaFrio ? ` ${temperaturaFrio}` : ''}</span>
+                      <span className="truncate">
+                        {marcaEquipoFrio || 'Frío'}{temperaturaFrio ? ` ${temperaturaFrio}` : ''}
+                      </span>
                     </div>
                   </div>
                 )}

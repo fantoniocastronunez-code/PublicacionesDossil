@@ -169,7 +169,9 @@ export function buildPublicVehicleSummary(v) {
     tipoVehiculo: v.fichaTecnica?.tipoVehiculo || '',
     tipoCarroceria: v.fichaTecnica?.tipoCarroceria || '',
     capacidadCarga: v.fichaTecnica?.capacidadCarga || '',
+    cantidadPallets: v.fichaTecnica?.cantidadPallets || '',
     tieneEquipoFrio: Boolean(v.fichaTecnica?.tieneEquipoFrio),
+    marcaEquipoFrio: v.fichaTecnica?.marcaEquipoFrio || '',
     temperaturaFrio: v.fichaTecnica?.temperaturaFrio || '',
     medidasCarroceria: v.fichaTecnica?.medidasCarroceria || '',
     precio: Number(v.comercial?.precio) || 0,
@@ -225,7 +227,10 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     const tipoCarroceria = v.fichaTecnica?.tipoCarroceria || '';
     const structCargaRaw = v.fichaTecnica?.capacidadCarga || '';
     const structCargaKg = structCargaRaw ? (parseNumber(String(structCargaRaw).replace(/[^\d.,]/g, '')) || null) : null;
+    const structPalletsRaw = v.fichaTecnica?.cantidadPallets || '';
+    const structPallets = structPalletsRaw ? (parseNumber(String(structPalletsRaw).replace(/[^\d]/g, '')) || null) : null;
     const tieneEquipoFrio = Boolean(v.fichaTecnica?.tieneEquipoFrio);
+    const marcaEquipoFrio = v.fichaTecnica?.marcaEquipoFrio || '';
     const temperaturaFrio = v.fichaTecnica?.temperaturaFrio || '';
     const medidasCarroceria = v.fichaTecnica?.medidasCarroceria || '';
     const categoria = v.fichaTecnica?.categoria || '';
@@ -236,9 +241,10 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     const year = Number(v.fichaTecnica?.anio) || 0;
     const km = Number(v.fichaTecnica?.kilometraje) || 0;
 
-    const fullDoc = normalize(`${marca} ${modelo} ${version} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${temperaturaFrio} ${categoria} ${titulo} ${desc} ${tags}`);
+    const fullDoc = normalize(`${marca} ${modelo} ${version} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${marcaEquipoFrio} ${temperaturaFrio} ${structPallets ? `${structPallets} pallets` : ''} ${categoria} ${titulo} ${desc} ${tags}`);
     const docCap = extractCapacity(`${medidasCarroceria} ${titulo} ${desc}`);
     const effectiveKg = structCargaKg || docCap.kg;
+    const effectivePallets = structPallets || docCap.pallets;
 
     let score = 0;
     const reasons = [];
@@ -280,18 +286,22 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
       score += 10;
     }
 
-    // 3b. Equipo de frío y temperatura (°C)
-    if (wantsCold || wantedTemp !== null) {
-      const hasColdText = /frio|refrigerad|congelad|termoking|thermo\s*king|isotermic/.test(fullDoc);
+    // 3b. Equipo de frío, marca y temperatura (°C)
+    if (wantsCold || wantedTemp !== null || (marcaEquipoFrio && normQ.includes(normalize(marcaEquipoFrio)))) {
+      const hasColdText = /frio|refrigerad|congelad|termoking|thermo\s*king|carrier|hwasung|isotermic/.test(fullDoc);
       if (tieneEquipoFrio || hasColdText) {
         score += 55;
+        if (marcaEquipoFrio && normQ.includes(normalize(marcaEquipoFrio))) {
+          score += 30;
+        }
         const docTempMatch = String(temperaturaFrio || desc).match(/(-\s*\d{1,2})/);
         const docTemp = docTempMatch ? Number(docTempMatch[1].replace(/\s+/g, '')) : null;
+        const frioLabel = [marcaEquipoFrio, temperaturaFrio].filter(Boolean).join(' ');
         if (wantedTemp !== null && docTemp !== null && docTemp <= wantedTemp) {
           score += 25;
-          reasons.push(`Equipo de frío hasta ${temperaturaFrio || `${docTemp}°C`}`);
+          reasons.push(`Equipo de frío ${frioLabel || `hasta ${docTemp}°C`}`);
         } else {
-          reasons.push(temperaturaFrio ? `Equipo de frío (${temperaturaFrio})` : 'Con equipo de frío');
+          reasons.push(frioLabel ? `Frío ${frioLabel}` : 'Con equipo de frío');
         }
       } else {
         score -= 20;
@@ -312,12 +322,13 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     }
 
     // 4. Pallets y volumen (m3)
-    if (wantedCapacity.pallets && docCap.pallets) {
-      if (docCap.pallets >= wantedCapacity.pallets) {
-        score += 35;
-        reasons.push(`Capacidad ${docCap.pallets} pallets`);
+    if (wantedCapacity.pallets && effectivePallets) {
+      if (effectivePallets >= wantedCapacity.pallets) {
+        score += 40;
+        reasons.push(`Capacidad ${effectivePallets} pallets`);
       } else {
-        score += 10;
+        score += 12;
+        reasons.push(`${effectivePallets} pallets (cercano a lo que pides)`);
       }
     }
     if (wantedCapacity.m3 && docCap.m3) {
@@ -398,8 +409,12 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
 
     const uniqueReasons = [...new Set(reasons)].slice(0, 3);
     if (uniqueReasons.length === 0) {
-      if (tieneEquipoFrio) uniqueReasons.push(temperaturaFrio ? `Frío ${temperaturaFrio}` : 'Equipo de frío');
+      if (tieneEquipoFrio) {
+        const frioLabel = [marcaEquipoFrio, temperaturaFrio].filter(Boolean).join(' ');
+        uniqueReasons.push(frioLabel ? `Frío ${frioLabel}` : 'Equipo de frío');
+      }
       if (effectiveKg) uniqueReasons.push(`Carga ${effectiveKg.toLocaleString('es-CL')} kg`);
+      if (effectivePallets) uniqueReasons.push(`${effectivePallets} pallets`);
       if (tipoCarroceria) uniqueReasons.push(tipoCarroceria);
       else if (tipo) uniqueReasons.push(tipo);
       if (year) uniqueReasons.push(`Año ${year}`);

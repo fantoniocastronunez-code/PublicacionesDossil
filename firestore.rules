@@ -29,7 +29,7 @@ service cloud.firestore {
     // Document ID: auto-generated Firestore ID
     // Fields (flexible for existing docs & Excel bulk imports):
     //   - patente: string (optional, <= 30 chars)
-    //   - fichaTecnica: map | null (optional, keys: categoria, tipoVehiculo, marca, modelo, version, anio, kilometraje, vin, numeroMotor, tipoCarroceria, capacidadCarga, tieneEquipoFrio, temperaturaFrio, medidasCarroceria)
+    //   - fichaTecnica: map | null (optional, keys: categoria, tipoVehiculo, marca, modelo, version, anio, kilometraje, vin, numeroMotor, tipoCarroceria, capacidadCarga, cantidadPallets, tieneEquipoFrio, marcaEquipoFrio, temperaturaFrio, medidasCarroceria)
     //   - comercial: map | null (optional, keys: tituloPublicacion, descripcion, precio, masIva)
     //   - publicaciones: map | null (optional, keys: webNativa, mercadoLibre, autosUsados, fbMarketplace; each string <= 2000 chars or null)
     //   - fotos: list (optional, <= 100 items)
@@ -306,7 +306,9 @@ service cloud.firestore {
         'numeroMotor',
         'tipoCarroceria',
         'capacidadCarga',
+        'cantidadPallets',
         'tieneEquipoFrio',
+        'marcaEquipoFrio',
         'temperaturaFrio',
         'medidasCarroceria'
       ];
@@ -323,7 +325,9 @@ service cloud.firestore {
         && isValidOptionalNullableString(ft, 'numeroMotor', 120)
         && isValidOptionalNullableString(ft, 'tipoCarroceria', 120)
         && isValidOptionalStringOrNumber(ft, 'capacidadCarga', 40, 0, 1000000)
+        && isValidOptionalStringOrNumber(ft, 'cantidadPallets', 20, 0, 500)
         && (!('tieneEquipoFrio' in ft) || ft.tieneEquipoFrio == null || ft.tieneEquipoFrio is bool)
+        && isValidOptionalNullableString(ft, 'marcaEquipoFrio', 80)
         && isValidOptionalNullableString(ft, 'temperaturaFrio', 60)
         && isValidOptionalNullableString(ft, 'medidasCarroceria', 160);
     }

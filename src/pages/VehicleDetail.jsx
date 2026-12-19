@@ -418,7 +418,7 @@ export default function VehicleDetail() {
                     <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
                       <Package className="w-4 h-4" /> Capacidad de Carga
                     </p>
-                    <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    <p className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
                       {Number(vehiculo.fichaTecnica.capacidadCarga)
                         ? `${Number(vehiculo.fichaTecnica.capacidadCarga).toLocaleString('es-CL')} kg`
                         : vehiculo.fichaTecnica.capacidadCarga}
@@ -426,13 +426,30 @@ export default function VehicleDetail() {
                   </div>
                 )}
 
-                {vehiculo.fichaTecnica?.tieneEquipoFrio && (
+                {vehiculo.fichaTecnica?.cantidadPallets && (
                   <div>
+                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                      <Package className="w-4 h-4" /> Cantidad de Pallets
+                    </p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                      {vehiculo.fichaTecnica.cantidadPallets}{' '}
+                      {Number(vehiculo.fichaTecnica.cantidadPallets) === 1 ? 'pallet' : 'pallets'}
+                    </p>
+                  </div>
+                )}
+
+                {vehiculo.fichaTecnica?.tieneEquipoFrio && (
+                  <div className="col-span-2">
                     <p className="text-sky-600 dark:text-sky-400 flex items-center gap-1 font-medium">
                       <Snowflake className="w-4 h-4" /> Equipo de Frío
                     </p>
                     <p className="font-bold text-sky-700 dark:text-sky-300">
-                      Sí{vehiculo.fichaTecnica?.temperaturaFrio ? ` (${vehiculo.fichaTecnica.temperaturaFrio})` : ''}
+                      {[
+                        vehiculo.fichaTecnica?.marcaEquipoFrio || 'Sí',
+                        vehiculo.fichaTecnica?.temperaturaFrio ? `(${vehiculo.fichaTecnica.temperaturaFrio})` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                     </p>
                   </div>
                 )}

@@ -33,6 +33,16 @@ const CARROCERIAS_SUGERIDAS = [
   'SUV',
 ];
 
+const MARCAS_EQUIPO_FRIO = [
+  'Thermo King',
+  'Carrier',
+  'Hwasung Thermo',
+  'Thermal Master',
+  'Dongin Thermo',
+  'Zanotti',
+  'Konvekta',
+];
+
 export default function AddVehicle() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -56,7 +66,9 @@ export default function AddVehicle() {
       numeroMotor: '',
       tipoCarroceria: '',
       capacidadCarga: '',
+      cantidadPallets: '',
       tieneEquipoFrio: false,
+      marcaEquipoFrio: '',
       temperaturaFrio: '',
       medidasCarroceria: ''
     },
@@ -90,7 +102,9 @@ export default function AddVehicle() {
             numeroMotor: vehiculoExistente.fichaTecnica?.numeroMotor || '',
             tipoCarroceria: vehiculoExistente.fichaTecnica?.tipoCarroceria || '',
             capacidadCarga: vehiculoExistente.fichaTecnica?.capacidadCarga || '',
+            cantidadPallets: vehiculoExistente.fichaTecnica?.cantidadPallets || '',
             tieneEquipoFrio: Boolean(vehiculoExistente.fichaTecnica?.tieneEquipoFrio),
+            marcaEquipoFrio: vehiculoExistente.fichaTecnica?.marcaEquipoFrio || '',
             temperaturaFrio: vehiculoExistente.fichaTecnica?.temperaturaFrio || '',
             medidasCarroceria: vehiculoExistente.fichaTecnica?.medidasCarroceria || ''
           },
@@ -611,7 +625,21 @@ export default function AddVehicle() {
                   />
                 </div>
 
-                <div className="col-span-1 sm:col-span-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cantidad de Pallets (Opcional)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    name="cantidadPallets"
+                    value={formData.fichaTecnica.cantidadPallets || ''}
+                    onChange={handleFichaChange}
+                    className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
+                    placeholder="Ej: 11"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Medidas de Carrocería (Largo × Ancho × Alto) (Opcional)</label>
                   <input
                     type="text"
@@ -620,7 +648,7 @@ export default function AddVehicle() {
                     value={formData.fichaTecnica.medidasCarroceria || ''}
                     onChange={handleFichaChange}
                     className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
-                    placeholder="Ej: 6.40 x 2.25 x 2.44 mts (11 pallets / 35 m³)"
+                    placeholder="Ej: 6.40 x 2.25 x 2.44 mts"
                   />
                 </div>
 
@@ -643,6 +671,7 @@ export default function AddVehicle() {
                             fichaTecnica: {
                               ...prev.fichaTecnica,
                               tieneEquipoFrio: e.target.checked,
+                              marcaEquipoFrio: e.target.checked ? prev.fichaTecnica.marcaEquipoFrio : '',
                               temperaturaFrio: e.target.checked ? prev.fichaTecnica.temperaturaFrio : '',
                             },
                           }))
@@ -655,19 +684,41 @@ export default function AddVehicle() {
                   </label>
 
                   {formData.fichaTecnica.tieneEquipoFrio && (
-                    <div>
-                      <label className="block text-sm font-semibold text-sky-900 dark:text-sky-200 mb-1">
-                        ¿A cuántos grados enfría?
-                      </label>
-                      <input
-                        type="text"
-                        name="temperaturaFrio"
-                        maxLength={60}
-                        value={formData.fichaTecnica.temperaturaFrio || ''}
-                        onChange={handleFichaChange}
-                        className="w-full rounded-lg bg-white dark:bg-gray-900 border border-sky-300 dark:border-sky-700 px-4 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
-                        placeholder="Ej: -18°C, -20°C o 0°C a 5°C"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-sky-900 dark:text-sky-200 mb-1">
+                          Marca del Equipo de Frío
+                        </label>
+                        <input
+                          type="text"
+                          name="marcaEquipoFrio"
+                          list="marcas-frio-list"
+                          maxLength={80}
+                          value={formData.fichaTecnica.marcaEquipoFrio || ''}
+                          onChange={handleFichaChange}
+                          className="w-full rounded-lg bg-white dark:bg-gray-900 border border-sky-300 dark:border-sky-700 px-4 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                          placeholder="Ej: Thermo King, Carrier..."
+                        />
+                        <datalist id="marcas-frio-list">
+                          {MARCAS_EQUIPO_FRIO.map((m) => (
+                            <option key={m} value={m} />
+                          ))}
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-sky-900 dark:text-sky-200 mb-1">
+                          ¿A cuántos grados enfría?
+                        </label>
+                        <input
+                          type="text"
+                          name="temperaturaFrio"
+                          maxLength={60}
+                          value={formData.fichaTecnica.temperaturaFrio || ''}
+                          onChange={handleFichaChange}
+                          className="w-full rounded-lg bg-white dark:bg-gray-900 border border-sky-300 dark:border-sky-700 px-4 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                          placeholder="Ej: -18°C, -20°C o 0°C a 5°C"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
