@@ -1,26 +1,87 @@
-import { Link } from 'react-router-dom';
-import { CarFront, PlusCircle, Moon, Sun, RefreshCw } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  PlusCircle,
+  Moon,
+  Sun,
+  RefreshCw,
+  LogIn,
+  LogOut,
+  ShieldCheck,
+  ChevronDown,
+  Crown,
+} from 'lucide-react';
 import { useThemeStore } from '../store/useThemeStore';
 import { useVehicleStore } from '../store/useVehicleStore';
+import { useAuthStore } from '../store/useAuthStore';
+import { ROLE_META } from '../config/permissions';
 
 export default function Navbar() {
+  const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useThemeStore();
   const { fetchVehiculos, loading } = useVehicleStore();
+  const { user, profile, isSuperAdmin, isAuthorized, isActive, can, logout } = useAuthStore();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const canCreate = can('create');
+
+  const handleLogout = async () => {
+    setMenuOpen(false);
+    await logout();
+    navigate('/');
+  };
+
+  const getInitials = () => {
+    const name = user?.displayName || profile?.displayName || user?.email || 'U';
+    const parts = name.split(/[\s@.]+/).filter(Boolean);
+    return (parts[0]?.[0] || 'U').toUpperCase() + (parts[1]?.[0] || '').toUpperCase();
+  };
+
+  const roleBadge = (() => {
+    if (!user) return null;
+    if (!user.emailVerified) {
+      return { label: 'Sin verificar', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' };
+    }
+    if (isSuperAdmin) {
+      return { label: 'Super Admin', cls: ROLE_META.superadmin.badgeClass };
+    }
+    if (!isAuthorized) {
+      return { label: 'Sin permisos', cls: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' };
+    }
+    if (!isActive) {
+      return { label: 'Suspendido', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' };
+    }
+    const meta = ROLE_META[profile?.role] || ROLE_META.custom;
+    return { label: meta.label, cls: meta.badgeClass };
+  })();
 
   return (
     <nav className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-          <Link to="/" className="flex items-center gap-3 text-xl font-bold text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-            <img src="/LOGO.gif" alt="Dossil Automotriz Logo" className="h-10 w-auto rounded object-contain" />
-            <div className="flex items-center gap-2">
-              <span>Dossil Automotriz</span>
-              <span className="text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-mono font-semibold border border-indigo-200 dark:border-indigo-800">
+        <div className="flex justify-between h-16 items-center gap-2">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 text-lg sm:text-xl font-bold text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors min-w-0">
+            <img src="/LOGO.gif" alt="Dossil Automotriz Logo" className="h-9 sm:h-10 w-auto rounded object-contain shrink-0" />
+            <div className="flex items-center gap-2 truncate">
+              <span className="truncate">Dossil Automotriz</span>
+              <span className="hidden md:inline text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-mono font-semibold border border-indigo-200 dark:border-indigo-800">
                 v1.2.4
               </span>
             </div>
           </Link>
-          <div className="flex items-center gap-3 sm:gap-4">
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={toggleTheme}
               className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors cursor-pointer flex-shrink-0"
@@ -28,22 +89,108 @@ export default function Navbar() {
             >
               {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
+
             <button
               onClick={() => fetchVehiculos()}
               disabled={loading}
-              className="flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors font-medium border border-gray-200 dark:border-gray-700 disabled:opacity-50"
+              className="flex items-center justify-center gap-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors font-medium border border-gray-200 dark:border-gray-700 disabled:opacity-50 cursor-pointer"
               title="Actualizar stock"
             >
               <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
-              <span className="hidden sm:inline">Actualizar</span>
+              <span className="hidden lg:inline">Actualizar</span>
             </button>
-            <Link
-              to="/agregar"
-              className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-all shadow-sm hover:shadow-md font-medium"
-            >
-              <PlusCircle className="w-5 h-5" />
-              <span className="hidden sm:inline">Nuevo Vehículo</span>
-            </Link>
+
+            {isSuperAdmin && (
+              <Link
+                to="/admin/usuarios"
+                className="flex items-center gap-1.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors font-semibold border border-purple-200 dark:border-purple-800"
+                title="Administrar usuarios y permisos"
+              >
+                <ShieldCheck className="w-5 h-5" />
+                <span className="hidden lg:inline">Usuarios</span>
+              </Link>
+            )}
+
+            {canCreate && (
+              <Link
+                to="/agregar"
+                className="flex items-center gap-2 bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-indigo-700 transition-all shadow-sm hover:shadow-md font-medium"
+              >
+                <PlusCircle className="w-5 h-5" />
+                <span className="hidden sm:inline">Nuevo Vehículo</span>
+              </Link>
+            )}
+
+            {!user ? (
+              <Link
+                to="/login"
+                className="flex items-center gap-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-3 sm:px-4 py-2 rounded-lg hover:bg-gray-800 dark:hover:bg-gray-100 transition-all shadow-sm font-semibold text-sm"
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="hidden sm:inline">Ingresar</span>
+              </Link>
+            ) : (
+              <div className="relative" ref={menuRef}>
+                <button
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  className="flex items-center gap-2 p-1 pr-2 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                  aria-label="Menú de usuario"
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || user.email}
+                      className="w-8 h-8 rounded-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
+                      {getInitials()}
+                    </div>
+                  )}
+                  <ChevronDown className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50">
+                    <div className="p-4 border-b border-gray-100 dark:border-gray-700">
+                      <p className="font-bold text-gray-900 dark:text-white text-sm truncate">
+                        {user.displayName || profile?.displayName || 'Usuario'}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5 font-mono">
+                        {user.email}
+                      </p>
+                      {roleBadge && (
+                        <span className={`inline-flex items-center gap-1 mt-2 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-transparent ${roleBadge.cls}`}>
+                          {isSuperAdmin && <Crown className="w-3 h-3" />}
+                          {roleBadge.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="p-2">
+                      {isSuperAdmin && (
+                        <Link
+                          to="/admin/usuarios"
+                          onClick={() => setMenuOpen(false)}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          Gestionar Usuarios y Permisos
+                        </Link>
+                      )}
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Cerrar sesión
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

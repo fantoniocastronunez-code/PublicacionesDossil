@@ -2,12 +2,17 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CarFront, Calendar, KeyRound, ExternalLink, Globe, Hash, Share2 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
   const { togglePagoPublicacion } = useVehicleStore();
+  const { can } = useAuthStore();
+  const canTogglePago = can('togglePago') || can('edit');
+  const canPublish = can('publish');
   const [updatingPago, setUpdatingPago] = useState(false);
 
   const togglePago = async () => {
+    if (!canTogglePago) return;
     setUpdatingPago(true);
     try {
       await togglePagoPublicacion(vehiculo.id, !vehiculo.pagoPublicacion);
@@ -44,22 +49,34 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
             <Globe className="w-3 h-3" /> {linksActivos} Pub.
           </div>
         )}
-        <button 
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            togglePago();
-          }}
-          disabled={updatingPago}
-          className={`backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer ${
-            vehiculo.pagoPublicacion 
-              ? 'bg-green-500/90 text-white hover:bg-green-600/90' 
-              : 'bg-red-500/90 text-white hover:bg-red-600/90'
-          }`}
-          title={vehiculo.pagoPublicacion ? 'Marcar como No Pagada' : 'Marcar como Pagada'}
-        >
-          {vehiculo.pagoPublicacion ? 'Pagada' : 'No Pagada'}
-        </button>
+        {canTogglePago ? (
+          <button 
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              togglePago();
+            }}
+            disabled={updatingPago}
+            className={`backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer ${
+              vehiculo.pagoPublicacion 
+                ? 'bg-green-500/90 text-white hover:bg-green-600/90' 
+                : 'bg-red-500/90 text-white hover:bg-red-600/90'
+            }`}
+            title={vehiculo.pagoPublicacion ? 'Marcar como No Pagada' : 'Marcar como Pagada'}
+          >
+            {vehiculo.pagoPublicacion ? 'Pagada' : 'No Pagada'}
+          </button>
+        ) : (
+          <span
+            className={`backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm pointer-events-none ${
+              vehiculo.pagoPublicacion 
+                ? 'bg-green-500/90 text-white' 
+                : 'bg-red-500/90 text-white'
+            }`}
+          >
+            {vehiculo.pagoPublicacion ? 'Pagada' : 'No Pagada'}
+          </span>
+        )}
       </div>
 
       <Link to={`/vehiculo/${vehiculo.id}`} className="relative aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 block">
@@ -103,13 +120,15 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
         </div>
         
         <div className="flex gap-2">
-          <Link 
-            to={`/vehiculo/${vehiculo.id}/publicar`}
-            className="flex items-center justify-center bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 font-medium px-4 py-2.5 rounded-xl transition-colors border border-green-100 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-800/80"
-            title="Preparar Publicación"
-          >
-            <Share2 className="w-5 h-5" />
-          </Link>
+          {canPublish && (
+            <Link 
+              to={`/vehiculo/${vehiculo.id}/publicar`}
+              className="flex items-center justify-center bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 font-medium px-4 py-2.5 rounded-xl transition-colors border border-green-100 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-800/80"
+              title="Preparar Publicación"
+            >
+              <Share2 className="w-5 h-5" />
+            </Link>
+          )}
           <Link 
             to={`/vehiculo/${vehiculo.id}`}
             className="flex-1 flex items-center justify-center gap-2 bg-gray-50 dark:bg-gray-700/50 text-indigo-600 dark:text-indigo-400 font-medium py-2.5 rounded-xl transition-colors border border-gray-100 dark:border-gray-600 hover:bg-indigo-50 dark:hover:bg-gray-700"

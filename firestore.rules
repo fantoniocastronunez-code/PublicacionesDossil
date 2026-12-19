@@ -1,0 +1,373 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Project: publicaciones-dossil (Edition: STANDARD, FIRESTORE_NATIVE)
+    //
+    // Super Admin (hardcoded, verified email required):
+    //   - fantoniocastronunez@gmail.com
+    //
+    // Collection: authorized_users
+    // Document ID: normalized lowercase email address (e.g., "vendedor@dossil.cl")
+    // Fields:
+    //   - email: string (required, immutable via doc ID match, lowercase, valid email, <= 254 chars)
+    //   - displayName: string (optional, <= 120 chars)
+    //   - role: string (required, enum: "superadmin" | "admin" | "editor" | "publisher" | "viewer" | "custom")
+    //   - active: bool (required)
+    //   - permissions: map (required, exact keys: view, create, edit, delete, publish, togglePago, reporte; all bool)
+    //   - notes: string (optional, <= 500 chars)
+    //   - updatedBy: string (optional, <= 200 chars)
+    //   - createdAt: timestamp (optional on create; immutable on update if already present)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: vehiculos
+    // Document ID: auto-generated Firestore ID
+    // Fields (flexible for existing docs & Excel bulk imports):
+    //   - patente: string (optional, <= 30 chars)
+    //   - fichaTecnica: map | null (optional, keys: categoria, tipoVehiculo, marca, modelo, version, anio, kilometraje, vin, numeroMotor)
+    //   - comercial: map | null (optional, keys: tituloPublicacion, descripcion, precio, masIva)
+    //   - publicaciones: map | null (optional, keys: webNativa, mercadoLibre, autosUsados, fbMarketplace; each string <= 2000 chars or null)
+    //   - fotos: list (optional, <= 100 items)
+    //   - documento: string | null (optional, <= 2000 chars)
+    //   - pagoPublicacion: bool (optional)
+    //   - fechaIngreso: timestamp | string (optional; string <= 64 chars for legacy docs; immutable on update for non-superadmin)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions: Authentication & Authorization
+    // ===============================================================
+
+    function superAdminEmail() {
+      return 'fantoniocastronunez@gmail.com';
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Requires a non-null, non-empty, verified email claim on the auth token.
+    // Note: Google Sign-In sets email_verified=true automatically; email/password
+    // accounts MUST verify their email before reading authorized_users or writing.
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && 'email' in request.auth.token
+        && request.auth.token.email != null
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Authority is derived exclusively from the verified auth token email,
+    // never from client-supplied document data or role fields.
+    function isSuperAdmin() {
+      return hasVerifiedEmail() && userEmail() == superAdminEmail();
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/authorized_users/$(userEmail());
+    }
+
+    function userDoc() {
+      return get(userDocPath()).data;
+    }
+
+    // Checks authorized_users/{email} safely: exists() before get(), active == true,
+    // and boolean permissions[perm] == true. Super Admin always passes.
+    function hasPermission(perm) {
+      return isSuperAdmin()
+        || (
+          hasVerifiedEmail()
+          && exists(userDocPath())
+          && 'active' in userDoc()
+          && userDoc().active == true
+          && 'permissions' in userDoc()
+          && userDoc().permissions is map
+          && perm in userDoc().permissions
+          && userDoc().permissions[perm] == true
+        );
+    }
+
+    // ===============================================================
+    // Helper Functions: Generic Validation
+    // ===============================================================
+
+    function isValidEmail(email) {
+      return email is string
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidOptionalString(mapData, field, maxLen) {
+      return !(field in mapData)
+        || (mapData[field] is string && mapData[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNullableString(mapData, field, maxLen) {
+      return !(field in mapData)
+        || mapData[field] == null
+        || (mapData[field] is string && mapData[field].size() <= maxLen);
+    }
+
+    function isValidOptionalStringOrNumber(mapData, field, maxStrLen, minNum, maxNum) {
+      return !(field in mapData)
+        || mapData[field] == null
+        || (mapData[field] is string && mapData[field].size() <= maxStrLen)
+        || ((mapData[field] is int || mapData[field] is float)
+            && mapData[field] >= minNum
+            && mapData[field] <= maxNum);
+    }
+
+    function isCreatedAtImmutable() {
+      return !('createdAt' in resource.data)
+        || ('createdAt' in request.resource.data
+            && request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    // ===============================================================
+    // Domain Validators: authorized_users
+    // ===============================================================
+
+    function isValidPermissionsMap(perms) {
+      let allowedKeys = [
+        'view',
+        'create',
+        'edit',
+        'delete',
+        'publish',
+        'togglePago',
+        'reporte'
+      ];
+      return perms is map
+        && perms.keys().hasAll(allowedKeys)
+        && perms.keys().hasOnly(allowedKeys)
+        && perms.view is bool
+        && perms.create is bool
+        && perms.edit is bool
+        && perms.delete is bool
+        && perms.publish is bool
+        && perms.togglePago is bool
+        && perms.reporte is bool;
+    }
+
+    function isValidAuthorizedUser(data, docEmail) {
+      let allowedFields = [
+        'email',
+        'displayName',
+        'role',
+        'active',
+        'permissions',
+        'notes',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedRoles = [
+        'superadmin',
+        'admin',
+        'editor',
+        'publisher',
+        'viewer',
+        'custom'
+      ];
+      return data.keys().hasOnly(allowedFields)
+        && data.keys().hasAll(['email', 'role', 'active', 'permissions'])
+        && data.email is string
+        && data.email.size() > 0
+        && data.email.size() <= 254
+        && data.email == data.email.lower()
+        && data.email == docEmail
+        && isValidEmail(data.email)
+        && isValidOptionalString(data, 'displayName', 120)
+        && data.role is string
+        && data.role in allowedRoles
+        && data.active is bool
+        && isValidPermissionsMap(data.permissions)
+        && isValidOptionalString(data, 'notes', 500)
+        && isValidOptionalString(data, 'updatedBy', 200)
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Prevent deactivating or stripping the superadmin role from the primary Super Admin doc.
+    function isPrimarySuperAdminProtected(data, docEmail) {
+      return docEmail != superAdminEmail()
+        || (data.active == true && data.role == 'superadmin');
+    }
+
+    // ===============================================================
+    // Domain Validators: vehiculos
+    // ===============================================================
+
+    function allowedVehicleFields() {
+      return [
+        'patente',
+        'fichaTecnica',
+        'comercial',
+        'publicaciones',
+        'fotos',
+        'documento',
+        'pagoPublicacion',
+        'fechaIngreso'
+      ];
+    }
+
+    function isValidFichaTecnicaMap(ft) {
+      let allowedKeys = [
+        'categoria',
+        'tipoVehiculo',
+        'marca',
+        'modelo',
+        'version',
+        'anio',
+        'kilometraje',
+        'vin',
+        'numeroMotor'
+      ];
+      return ft is map
+        && ft.keys().hasOnly(allowedKeys)
+        && isValidOptionalNullableString(ft, 'categoria', 120)
+        && isValidOptionalNullableString(ft, 'tipoVehiculo', 120)
+        && isValidOptionalNullableString(ft, 'marca', 120)
+        && isValidOptionalNullableString(ft, 'modelo', 120)
+        && isValidOptionalNullableString(ft, 'version', 120)
+        && isValidOptionalStringOrNumber(ft, 'anio', 20, 0, 2100)
+        && isValidOptionalStringOrNumber(ft, 'kilometraje', 30, 0, 100000000)
+        && isValidOptionalNullableString(ft, 'vin', 120)
+        && isValidOptionalNullableString(ft, 'numeroMotor', 120);
+    }
+
+    function isValidComercialMap(com) {
+      let allowedKeys = [
+        'tituloPublicacion',
+        'descripcion',
+        'precio',
+        'masIva'
+      ];
+      return com is map
+        && com.keys().hasOnly(allowedKeys)
+        && isValidOptionalNullableString(com, 'tituloPublicacion', 300)
+        && isValidOptionalNullableString(com, 'descripcion', 10000)
+        && isValidOptionalStringOrNumber(com, 'precio', 30, 0, 1000000000000)
+        && (!('masIva' in com) || com.masIva is bool);
+    }
+
+    function isValidPublicacionesMap(pub) {
+      let allowedKeys = [
+        'webNativa',
+        'mercadoLibre',
+        'autosUsados',
+        'fbMarketplace'
+      ];
+      return pub is map
+        && pub.keys().hasOnly(allowedKeys)
+        && isValidOptionalNullableString(pub, 'webNativa', 2000)
+        && isValidOptionalNullableString(pub, 'mercadoLibre', 2000)
+        && isValidOptionalNullableString(pub, 'autosUsados', 2000)
+        && isValidOptionalNullableString(pub, 'fbMarketplace', 2000);
+    }
+
+    function isValidFotosList(fotos) {
+      return fotos is list
+        && fotos.size() <= 100
+        && (fotos.size() == 0 || (fotos[0] is string && fotos[0].size() <= 2000));
+    }
+
+    function isValidFechaIngreso(val) {
+      return val is timestamp
+        || (val is string && val.size() <= 64);
+    }
+
+    function isValidVehiculo(data) {
+      return isValidOptionalNullableString(data, 'patente', 30)
+        && (!('fichaTecnica' in data) || data.fichaTecnica == null || isValidFichaTecnicaMap(data.fichaTecnica))
+        && (!('comercial' in data) || data.comercial == null || isValidComercialMap(data.comercial))
+        && (!('publicaciones' in data) || data.publicaciones == null || isValidPublicacionesMap(data.publicaciones))
+        && (!('fotos' in data) || isValidFotosList(data.fotos))
+        && isValidOptionalNullableString(data, 'documento', 2000)
+        && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
+        && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso));
+    }
+
+    // ===============================================================
+    // Collection: authorized_users/{email}
+    // ===============================================================
+    match /authorized_users/{email} {
+      // Super Admin can read any user doc; verified users can only read their own doc (prevents PII leakage).
+      allow get: if isSuperAdmin() || (hasVerifiedEmail() && userEmail() == email);
+
+      // Listing authorized users is restricted to Super Admin only.
+      allow list: if isSuperAdmin();
+
+      // Only Super Admin can create, update, or delete authorized user records.
+      allow create: if isSuperAdmin()
+        && isValidAuthorizedUser(request.resource.data, email)
+        && isPrimarySuperAdminProtected(request.resource.data, email);
+
+      allow update: if isSuperAdmin()
+        && isValidAuthorizedUser(request.resource.data, email)
+        && isCreatedAtImmutable()
+        && isPrimarySuperAdminProtected(request.resource.data, email);
+
+      // Protect primary Super Admin record against accidental deletion.
+      allow delete: if isSuperAdmin() && email != superAdminEmail();
+    }
+
+    // ===============================================================
+    // Collection: vehiculos/{vehicleId}
+    // ===============================================================
+    match /vehiculos/{vehicleId} {
+      // Explicitly requested public read-only catalog access.
+      allow read: if true;
+
+      // Full create: Super Admin or active authorized user with permissions.create.
+      allow create: if (isSuperAdmin() || hasPermission('create'))
+        && request.resource.data.keys().hasOnly(allowedVehicleFields())
+        && isValidVehiculo(request.resource.data);
+
+      // Update:
+      //   1. Full edit by Super Admin or active user with permissions.edit.
+      //   2. Payment flag toggle only by active user with permissions.togglePago.
+      //   3. Portal publication links only by active user with permissions.publish.
+      allow update: if (
+        (
+          (isSuperAdmin() || hasPermission('edit'))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedVehicleFields())
+          && (isSuperAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['fechaIngreso']))
+          && isValidVehiculo(request.resource.data)
+        )
+        || (
+          hasPermission('togglePago')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoPublicacion'])
+          && 'pagoPublicacion' in request.resource.data
+          && request.resource.data.pagoPublicacion is bool
+        )
+        || (
+          hasPermission('publish')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicaciones'])
+          && 'publicaciones' in request.resource.data
+          && isValidPublicacionesMap(request.resource.data.publicaciones)
+        )
+      );
+
+      // Delete: Super Admin or active authorized user with permissions.delete.
+      allow delete: if isSuperAdmin() || hasPermission('delete');
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

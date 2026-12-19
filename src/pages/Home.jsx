@@ -1,14 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
+import { useAuthStore } from '../store/useAuthStore';
 import VehicleCard from '../components/VehicleCard';
-import { Plus, Search, RefreshCw, CheckSquare, Trash2, X, ArrowDownUp, MessageCircle, Store, Camera } from 'lucide-react';
+import { Plus, Search, RefreshCw, CheckSquare, Trash2, X, ArrowDownUp, MessageCircle, Store, Camera, ShieldAlert } from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
 import { getFechaMillis } from '../utils/dateUtils';
+import { SUPER_ADMIN_EMAIL } from '../config/permissions';
 
 export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
+  const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, can } = useAuthStore();
+  const canDelete = can('delete');
+  const canReporte = can('reporte');
   const [searchTerm, setSearchTerm] = useState('');
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -184,6 +189,27 @@ export default function Home() {
         <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">Stock Actualizado</h1>
       </div>
 
+      {authInitialized && user && !isSuperAdmin && (!user.emailVerified || !isAuthorized || !isActive) && (
+        <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
+          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+          <div>
+            {!user.emailVerified ? (
+              <p>
+                Tu correo <strong>{user.email}</strong> aún no está verificado. Confírmalo desde tu bandeja de entrada para activar tus permisos de gestión.
+              </p>
+            ) : !isAuthorized ? (
+              <p>
+                Estás viendo el catálogo en modo solo lectura. Tu correo <strong>{user.email}</strong> aún no tiene permisos asignados por el administrador ({SUPER_ADMIN_EMAIL}).
+              </p>
+            ) : (
+              <p>
+                Tu cuenta <strong>{user.email}</strong> se encuentra suspendida temporalmente. Contacta al administrador ({SUPER_ADMIN_EMAIL}).
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="mb-8">
         <div className="relative max-w-2xl mx-auto shadow-sm rounded-2xl overflow-hidden focus-within:shadow-md transition-shadow">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -244,7 +270,7 @@ export default function Home() {
             </button>
           </div>
 
-          {isSelectionMode ? (
+          {canDelete && isSelectionMode ? (
             <>
               <span className="text-sm font-medium text-gray-500 mr-2">{selectedIds.length} seleccionados</span>
               <button
@@ -263,21 +289,25 @@ export default function Home() {
             </>
           ) : (
             <>
-              <button
-                onClick={generarReporteWhatsApp}
-                disabled={generandoReporte}
-                className="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50"
-                title="Generar reporte como imagen de los vehículos ingresados hoy"
-              >
-                {generandoReporte ? <Camera className="w-4 h-4 animate-pulse" /> : <Camera className="w-4 h-4" />}
-                {generandoReporte ? 'Generando...' : 'Reporte Diario'}
-              </button>
-              <button
-                onClick={() => setIsSelectionMode(true)}
-                className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-2 rounded-lg font-bold transition-colors"
-              >
-                <CheckSquare className="w-4 h-4" /> Seleccionar Varios
-              </button>
+              {canReporte && (
+                <button
+                  onClick={generarReporteWhatsApp}
+                  disabled={generandoReporte}
+                  className="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50"
+                  title="Generar reporte como imagen de los vehículos ingresados hoy"
+                >
+                  {generandoReporte ? <Camera className="w-4 h-4 animate-pulse" /> : <Camera className="w-4 h-4" />}
+                  {generandoReporte ? 'Generando...' : 'Reporte Diario'}
+                </button>
+              )}
+              {canDelete && (
+                <button
+                  onClick={() => setIsSelectionMode(true)}
+                  className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-2 rounded-lg font-bold transition-colors"
+                >
+                  <CheckSquare className="w-4 h-4" /> Seleccionar Varios
+                </button>
+              )}
             </>
           )}
         </div>

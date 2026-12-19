@@ -1,9 +1,8 @@
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
-// TODO: Reemplaza con la configuración de tu proyecto Firebase
-// Puedes encontrar esto en Configuración del Proyecto > General > Tus aplicaciones
 const firebaseConfig = {
   apiKey: "AIzaSyDtXIQ3F6LE0r3chzcLvkzDCGFvCC1NQ8Y",
   authDomain: "publicaciones-dossil.firebaseapp.com",
@@ -14,15 +13,17 @@ const firebaseConfig = {
   measurementId: "G-BGGRZEB8Q"
 };
 
-// Inicializar de forma segura para evitar errores si faltan datos
-let app, db, storage;
+let app, db, storage, auth, googleProvider;
 
 try {
   app = initializeApp(firebaseConfig);
   db = getFirestore(app);
   storage = getStorage(app);
+  auth = getAuth(app);
+  googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
 } catch (error) {
-  console.warn("Firebase no está configurado correctamente aún. Agrega tus credenciales en src/config/firebase.js");
+  console.warn("Firebase no está configurado correctamente aún. Agrega tus credenciales en src/config/firebase.js", error);
 }
 
-export { db, storage };
+export { app, db, storage, auth, googleProvider };

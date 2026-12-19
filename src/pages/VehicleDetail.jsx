@@ -2,10 +2,14 @@ import { useParams, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ArrowLeft, CarFront, FileText, Calendar, KeyRound, Globe, ExternalLink, Hash, Loader2, Edit, Share2, Gauge } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 export default function VehicleDetail() {
   const { id } = useParams();
   const { vehiculos, loading } = useVehicleStore();
+  const { can } = useAuthStore();
+  const canPublish = can('publish');
+  const canEdit = can('edit');
   
   const vehiculo = vehiculos.find(v => v.id === id);
   const [imagenSeleccionada, setImagenSeleccionada] = useState(null);
@@ -44,12 +48,16 @@ export default function VehicleDetail() {
           <ArrowLeft className="w-5 h-5" /> Volver al inventario
         </Link>
         <div className="flex gap-3">
-          <Link to={`/vehiculo/${id}/publicar`} className="inline-flex items-center gap-2 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 px-4 py-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/50 transition-colors font-medium shadow-sm">
-            <Share2 className="w-4 h-4" /> <span className="hidden sm:inline">Preparar Publicaciones</span>
-          </Link>
-          <Link to={`/editar/${id}`} className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-medium">
-            <Edit className="w-4 h-4" /> Editar
-          </Link>
+          {canPublish && (
+            <Link to={`/vehiculo/${id}/publicar`} className="inline-flex items-center gap-2 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 px-4 py-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/50 transition-colors font-medium shadow-sm">
+              <Share2 className="w-4 h-4" /> <span className="hidden sm:inline">Preparar Publicaciones</span>
+            </Link>
+          )}
+          {canEdit && (
+            <Link to={`/editar/${id}`} className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-medium">
+              <Edit className="w-4 h-4" /> Editar
+            </Link>
+          )}
         </div>
       </div>
 
