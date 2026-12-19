@@ -23,12 +23,12 @@ import { SUPER_ADMIN_EMAIL } from '../config/permissions';
 
 export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
-  const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, can } = useAuthStore();
+  const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, isPublicPreview, can } = useAuthStore();
 
-  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
-  const canDelete = can('delete');
-  const canReporte = can('reporte');
-  const canEdit = can('edit');
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)) && !isPublicPreview);
+  const canDelete = isStaff && can('delete');
+  const canReporte = isStaff && can('reporte');
+  const canEdit = isStaff && can('edit');
 
   const vehiculosDestacados = useMemo(
     () => vehiculos.filter((v) => v.destacado === true),

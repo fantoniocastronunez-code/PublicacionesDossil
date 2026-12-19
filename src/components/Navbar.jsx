@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   ChevronDown,
   Crown,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useThemeStore } from '../store/useThemeStore';
 import { useVehicleStore } from '../store/useVehicleStore';
@@ -21,7 +23,20 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useThemeStore();
   const { fetchVehiculos, loading } = useVehicleStore();
-  const { user, profile, isSuperAdmin, isAuthorized, isActive, can, logout } = useAuthStore();
+  const {
+    user,
+    profile,
+    isSuperAdmin,
+    isAuthorized,
+    isActive,
+    isPublicPreview,
+    togglePublicPreview,
+    setPublicPreview,
+    can,
+    logout,
+  } = useAuthStore();
+
+  const isRealStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -101,7 +116,25 @@ export default function Navbar() {
               <span className="hidden lg:inline">Actualizar</span>
             </button>
 
-            {isSuperAdmin && (
+            {isRealStaff && (
+              <button
+                type="button"
+                onClick={togglePublicPreview}
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg transition-colors font-semibold border cursor-pointer text-sm ${
+                  isPublicPreview
+                    ? 'bg-amber-500 text-neutral-950 border-amber-500 hover:bg-amber-400 shadow-sm'
+                    : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700'
+                }`}
+                title={isPublicPreview ? 'Volver a mi vista de gestión' : 'Ver la página como público sin iniciar sesión'}
+              >
+                {isPublicPreview ? <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Eye className="w-4 h-4 sm:w-5 sm:h-5" />}
+                <span className="hidden lg:inline">
+                  {isPublicPreview ? 'Salir Vista Pública' : 'Vista de Público'}
+                </span>
+              </button>
+            )}
+
+            {isSuperAdmin && !isPublicPreview && (
               <Link
                 to="/admin/usuarios"
                 className="flex items-center gap-1.5 bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors font-semibold border border-purple-200 dark:border-purple-800"
@@ -112,7 +145,7 @@ export default function Navbar() {
               </Link>
             )}
 
-            {canCreate && (
+            {canCreate && !isPublicPreview && (
               <Link
                 to="/agregar"
                 className="flex items-center gap-2 bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-indigo-700 transition-all shadow-sm hover:shadow-md font-medium"
@@ -170,10 +203,26 @@ export default function Navbar() {
                     </div>
 
                     <div className="p-2">
+                      {isRealStaff && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            togglePublicPreview();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                        >
+                          {isPublicPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          {isPublicPreview ? 'Volver a mi vista' : 'Vista de Público'}
+                        </button>
+                      )}
                       {isSuperAdmin && (
                         <Link
                           to="/admin/usuarios"
-                          onClick={() => setMenuOpen(false)}
+                          onClick={() => {
+                            setPublicPreview(false);
+                            setMenuOpen(false);
+                          }}
                           className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
                         >
                           <ShieldCheck className="w-4 h-4" />
@@ -195,6 +244,25 @@ export default function Navbar() {
           </div>
         </div>
       </div>
+
+      {/* Banner activo cuando está en Vista de Público */}
+      {isRealStaff && isPublicPreview && (
+        <div className="bg-amber-500 text-neutral-950 border-t border-amber-400">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
+            <span className="inline-flex items-center gap-2">
+              <Eye className="w-4 h-4 shrink-0" />
+              Modo Vista de Público activo — así ven la página los visitantes sin iniciar sesión.
+            </span>
+            <button
+              type="button"
+              onClick={() => setPublicPreview(false)}
+              className="bg-neutral-950 hover:bg-neutral-800 text-white px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+            >
+              Volver a mi vista
+            </button>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

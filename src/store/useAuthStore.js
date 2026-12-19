@@ -61,9 +61,12 @@ export const useAuthStore = create((set, get) => ({
   isSuperAdmin: false,
   isActive: false,
   isAuthorized: false,
+  isPublicPreview: false,
   permissions: { ...EMPTY_PERMISSIONS },
 
   clearError: () => set({ error: null }),
+  togglePublicPreview: () => set((state) => ({ isPublicPreview: !state.isPublicPreview })),
+  setPublicPreview: (val) => set({ isPublicPreview: Boolean(val) }),
 
   _subscribeUserProfile: (firebaseUser) => {
     if (unsubscribeUserDoc) {
@@ -300,6 +303,7 @@ export const useAuthStore = create((set, get) => ({
         isSuperAdmin: false,
         isActive: false,
         isAuthorized: false,
+        isPublicPreview: false,
         permissions: { ...EMPTY_PERMISSIONS },
         loading: false,
       });

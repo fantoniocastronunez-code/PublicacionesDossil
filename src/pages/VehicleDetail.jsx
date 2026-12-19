@@ -29,13 +29,13 @@ import ChileanPlate from '../components/ChileanPlate';
 export default function VehicleDetail() {
   const { id } = useParams();
   const { vehiculos, loading, fetchVehiculos, registrarVisita } = useVehicleStore();
-  const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
+  const { user, isSuperAdmin, isAuthorized, isActive, isPublicPreview, can } = useAuthStore();
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
   const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
 
-  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
-  const canPublish = can('publish');
-  const canEdit = can('edit');
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)) && !isPublicPreview);
+  const canPublish = isStaff && can('publish');
+  const canEdit = isStaff && can('edit');
 
   const vehiculo = vehiculos.find((v) => v.id === id);
   const [selectedIndex, setSelectedIndex] = useState(0);

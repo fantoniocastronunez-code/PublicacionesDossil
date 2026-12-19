@@ -20,15 +20,15 @@ import ChileanPlate from './ChileanPlate';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
   const { togglePagoPublicacion, toggleDestacado } = useVehicleStore();
-  const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
+  const { user, isSuperAdmin, isAuthorized, isActive, isPublicPreview, can } = useAuthStore();
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
   const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
   const whatsappUrl = buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMessage });
 
-  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
-  const canTogglePago = can('togglePago') || can('edit');
-  const canEdit = can('edit');
-  const canPublish = can('publish');
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)) && !isPublicPreview);
+  const canTogglePago = isStaff && (can('togglePago') || can('edit'));
+  const canEdit = isStaff && can('edit');
+  const canPublish = isStaff && can('publish');
   const [updatingPago, setUpdatingPago] = useState(false);
   const [updatingDestacado, setUpdatingDestacado] = useState(false);
 
