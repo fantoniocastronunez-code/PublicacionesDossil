@@ -360,10 +360,10 @@ export default function AdminUsers() {
         </button>
       </div>
 
-      {/* Super Admin fixed card */}
-      <div className="mb-6 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/40 dark:to-purple-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Super Admin fixed card — plana y sobria con acento Dossil */}
+      <div className="mb-6 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 border-l-4 border-l-[#dc2626] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <div className="w-12 h-12 rounded-lg bg-[#1b3b8a] text-white flex items-center justify-center shrink-0">
             <Crown className="w-6 h-6" />
           </div>
           <div>

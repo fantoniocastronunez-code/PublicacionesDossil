@@ -103,14 +103,19 @@ export default function Navbar() {
   })();
 
   return (
-    <nav className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50 transition-colors">
+    <nav className="bg-white dark:bg-[#111318] border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-50 transition-colors">
+      {/* Franja superior sólida con los colores oficiales de Dossil Automotriz */}
+      <div className="flex h-[3px] w-full">
+        <div className="w-2/3 bg-[#1b3b8a]" />
+        <div className="w-1/3 bg-[#dc2626]" />
+      </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 items-center gap-2">
-          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 text-lg sm:text-xl font-bold text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors min-w-0">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-white hover:text-[#1b3b8a] dark:hover:text-white/80 transition-colors min-w-0 tracking-tight">
             <img src="/LOGO.gif" alt="Dossil Automotriz Logo" className="h-9 sm:h-10 w-auto rounded object-contain shrink-0" />
             <div className="flex items-center gap-2 truncate">
               <span className="truncate">Dossil Automotriz</span>
-              <span className="hidden md:inline text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-mono font-semibold border border-indigo-200 dark:border-indigo-800">
+              <span className="hidden md:inline text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 px-2 py-0.5 rounded font-semibold tabular-nums border border-zinc-200 dark:border-zinc-700">
                 v{pkg.version}
               </span>
             </div>
@@ -138,7 +143,7 @@ export default function Navbar() {
             {(!isRealStaff || isPublicPreview) && (
               <Link
                 to="/compramos-tu-vehiculo"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-all shadow-sm hover:shadow-md font-extrabold text-xs sm:text-sm tracking-wide whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 bg-[#dc2626] hover:bg-[#b91c1c] text-white px-3.5 sm:px-4 py-2 rounded-lg transition-colors font-bold text-xs sm:text-sm tracking-wide whitespace-nowrap"
               >
                 <BadgeDollarSign className="w-4 h-4 shrink-0" />
                 COMPRAMOS TU VEHÍCULO
@@ -193,9 +198,9 @@ export default function Navbar() {
             {canCreate && !isPublicPreview && (
               <Link
                 to="/agregar"
-                className="flex items-center gap-2 bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-indigo-700 transition-all shadow-sm hover:shadow-md font-medium"
+                className="flex items-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white px-3 sm:px-4 py-2 rounded-lg transition-colors font-semibold text-sm"
               >
-                <PlusCircle className="w-5 h-5" />
+                <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                 <span className="hidden sm:inline">Nuevo Vehículo</span>
               </Link>
             )}

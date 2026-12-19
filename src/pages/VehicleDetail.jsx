@@ -280,21 +280,21 @@ export default function VehicleDetail() {
         <div className="space-y-6">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
             {marca && (
-              <p className="text-lg sm:text-xl font-black uppercase tracking-tight text-indigo-600 dark:text-indigo-400 mb-0.5">
+              <p className="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#1b3b8a] dark:text-blue-400 mb-0.5">
                 {marca}
               </p>
             )}
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white mb-3 leading-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mb-3 leading-tight">
               {titulo}
             </h1>
 
             {precioFormatted && (
               <div className="flex items-end gap-3 mb-5">
-                <span className="text-3xl sm:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                <span className="text-3xl sm:text-4xl font-extrabold text-zinc-900 dark:text-white tracking-tight tabular-nums">
                   {precioFormatted}
                 </span>
                 {vehiculo.comercial?.masIva && (
-                  <span className="text-xs sm:text-sm font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-full mb-1">
+                  <span className="text-xs sm:text-sm font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-3 py-1 rounded border border-zinc-200 dark:border-zinc-700 mb-1">
                     + IVA
                   </span>
                 )}
@@ -325,7 +325,7 @@ export default function VehicleDetail() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="w-full mb-6 inline-flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
+                className="w-full mb-6 inline-flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-5 rounded-lg transition-colors"
               >
                 <MessageCircle className="w-5 h-5" />
                 Contactar por WhatsApp

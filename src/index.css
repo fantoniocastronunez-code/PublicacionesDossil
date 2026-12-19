@@ -1,2 +1,37 @@
 @import "tailwindcss";
 @custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-dossil-blue: #1b3b8a;
+  --color-dossil-blue-dark: #142c68;
+  --color-dossil-red: #dc2626;
+  --color-dossil-red-dark: #b91c1c;
+}
+
+@layer base {
+  html {
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #f4f4f2;
+    color: #111318;
+  }
+
+  html.dark body {
+    background-color: #0b0c0f;
+    color: #f4f4f5;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.025em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

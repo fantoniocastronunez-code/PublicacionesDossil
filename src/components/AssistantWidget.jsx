@@ -148,15 +148,15 @@ export default function AssistantWidget() {
 
   return (
     <>
-      {/* Botón flotante */}
+      {/* Botón flotante sólido (sin degradados genéricos) */}
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-sm px-4 sm:px-5 py-3.5 rounded-full shadow-xl hover:shadow-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm px-4 sm:px-5 py-3 rounded-lg shadow-lg hover:shadow-xl border border-[#142c68] transition-colors cursor-pointer"
           aria-label="Abrir Asistente IA"
         >
-          <Sparkles className="w-5 h-5" />
+          <Sparkles className="w-4 h-4 text-amber-300" />
           <span className="hidden sm:inline">Asistente IA</span>
           <span className="sm:hidden">Ayuda IA</span>
         </button>
@@ -165,12 +165,12 @@ export default function AssistantWidget() {
       {/* Ventana de chat */}
       {open && (
         <div
-          className="fixed inset-0 sm:inset-auto sm:bottom-5 sm:right-5 z-50 w-full sm:w-[420px] h-full sm:h-[600px] sm:max-h-[85vh] bg-white dark:bg-gray-900 sm:rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden"
+          className="fixed inset-0 sm:inset-auto sm:bottom-5 sm:right-5 z-50 w-full sm:w-[420px] h-full sm:h-[600px] sm:max-h-[85vh] bg-white dark:bg-[#14171d] sm:rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col overflow-hidden"
           role="dialog"
           aria-label="Asistente IA Dossil Automotriz"
         >
-          {/* Header */}
-          <div className="px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex items-center justify-between gap-2 shrink-0">
+          {/* Header sólido Navy con franja roja */}
+          <div className="px-4 py-3.5 bg-[#1b3b8a] text-white flex items-center justify-between gap-2 shrink-0 border-b-[3px] border-[#dc2626]">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                 <Bot className="w-5 h-5" />
@@ -215,8 +215,8 @@ export default function AssistantWidget() {
                   <div
                     className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                       isUser
-                        ? 'bg-indigo-600 text-white rounded-br-sm'
-                        : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 rounded-bl-sm'
+                        ? 'bg-[#1b3b8a] text-white rounded-br-sm'
+                        : 'bg-white dark:bg-[#1b1f27] text-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 rounded-bl-sm'
                     }`}
                   >
                     {renderBoldText(msg.text)}

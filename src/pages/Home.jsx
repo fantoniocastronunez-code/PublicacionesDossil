@@ -254,26 +254,26 @@ export default function Home() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 transition-colors">
-      {/* Banner superior destacado: COMPRAMOS TU VEHÍCULO (visible en móvil y público) */}
+      {/* Banner superior sólido con identidad Dossil (Navy + acento Rojo, sin degradados) */}
       {!isStaff && (
         <Link
           to="/compramos-tu-vehiculo"
-          className="mb-6 flex items-center justify-between gap-4 p-4 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-md hover:shadow-lg transition-all group"
+          className="mb-6 flex items-center justify-between gap-4 p-4 sm:px-6 sm:py-5 rounded-xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] transition-colors group"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <BadgeDollarSign className="w-6 h-6" />
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-lg bg-[#dc2626] flex items-center justify-center shrink-0">
+              <BadgeDollarSign className="w-6 h-6 text-white" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm sm:text-base font-black uppercase tracking-wide leading-tight">
+              <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-tight">
                 Compramos tu vehículo
               </p>
-              <p className="text-xs sm:text-sm text-emerald-50/90 truncate">
-                Envía fotos y datos para recibir una evaluación rápida
+              <p className="text-xs sm:text-sm text-blue-100/90 truncate mt-0.5">
+                Envía fotos, detalles y documentos para recibir una evaluación rápida
               </p>
             </div>
           </div>
-          <span className="shrink-0 inline-flex items-center gap-1.5 bg-white text-emerald-700 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-sm group-hover:translate-x-0.5 transition-transform">
+          <span className="shrink-0 inline-flex items-center gap-1.5 bg-white text-[#111318] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-lg group-hover:bg-zinc-100 transition-colors">
             Cotizar <ArrowRight className="w-4 h-4" />
           </span>
         </Link>
@@ -325,13 +325,13 @@ export default function Home() {
       {/* Barra de búsqueda + botón Filtrar */}
       <div className="mb-6">
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 shadow-sm rounded-2xl overflow-hidden focus-within:shadow-md transition-shadow">
+          <div className="relative flex-1 rounded-xl overflow-hidden transition-colors">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-gray-400 dark:text-gray-500" />
+              <Search className="h-5 w-5 text-zinc-400" />
             </div>
             <input
               type="text"
-              className="block w-full pl-11 pr-10 py-3.5 text-base border-0 ring-1 ring-inset ring-gray-200 dark:ring-gray-700 focus:ring-2 focus:ring-inset focus:ring-indigo-600 outline-none rounded-2xl bg-white dark:bg-gray-800 dark:text-white transition-colors"
+              className="block w-full pl-11 pr-10 py-3.5 text-base border border-zinc-200 dark:border-zinc-700 focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none rounded-xl bg-white dark:bg-[#14171d] text-zinc-900 dark:text-white transition-colors"
               placeholder={
                 isStaff
                   ? 'Buscar por patente, marca, modelo o año...'
@@ -355,17 +355,17 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setShowFilters((prev) => !prev)}
-            className={`inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base transition-all shadow-sm border cursor-pointer shrink-0 ${
+            className={`inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm sm:text-base transition-colors border cursor-pointer shrink-0 ${
               showFilters || activeFilterCount > 0
-                ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-                : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+                ? 'bg-[#1b3b8a] text-white border-[#1b3b8a] hover:bg-[#142c68]'
+                : 'bg-white dark:bg-[#14171d] text-zinc-800 dark:text-zinc-100 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800'
             }`}
             aria-expanded={showFilters}
           >
             <SlidersHorizontal className="w-5 h-5" />
             <span>Filtrar</span>
             {activeFilterCount > 0 && (
-              <span className="ml-0.5 bg-white text-indigo-700 text-xs font-black w-5 h-5 rounded-full flex items-center justify-center">
+              <span className="ml-0.5 bg-[#dc2626] text-white text-xs font-extrabold w-5 h-5 rounded-full flex items-center justify-center tabular-nums">
                 {activeFilterCount}
               </span>
             )}

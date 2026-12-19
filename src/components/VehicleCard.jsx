@@ -89,25 +89,24 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
     return (
       <Link
         to={`/vehiculo/${vehiculo.id}`}
-        className="group bg-white dark:bg-gray-800/95 rounded-2xl shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 border border-gray-200 dark:border-gray-700/80 hover:border-indigo-300 dark:hover:border-indigo-500/50 overflow-hidden transition-all duration-300 flex flex-col md:flex-row"
+        className="group bg-white dark:bg-[#14171d] rounded-xl shadow-xs hover:shadow-md border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 overflow-hidden transition-all duration-200 flex flex-col md:flex-row"
       >
         {/* Foto a la izquierda */}
-        <div className="relative w-full md:w-80 lg:w-96 shrink-0 aspect-[4/3] md:aspect-auto md:min-h-[235px] overflow-hidden bg-gray-100 dark:bg-gray-900">
+        <div className="relative w-full md:w-80 lg:w-96 shrink-0 aspect-[4/3] md:aspect-auto md:min-h-[230px] overflow-hidden bg-zinc-100 dark:bg-zinc-900">
           <img
             src={imagenPrincipal}
             alt={marcaModelo}
             loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
-          <div className="inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent absolute pointer-events-none" />
 
-          {/* Notas importantes sobre la foto principal */}
+          {/* Notas importantes sólidas sobre la foto principal */}
           {etiquetas.length > 0 && (
             <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-1.5 z-10 pointer-events-none">
               {etiquetas.map((tag) => (
                 <span
                   key={tag}
-                  className="bg-amber-400/95 text-neutral-950 text-[11px] font-black uppercase tracking-wide px-2.5 py-1 rounded-lg shadow-md border border-amber-300/60"
+                  className="bg-amber-400 text-zinc-950 text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded shadow-sm"
                 >
                   {tag}
                 </span>
@@ -117,7 +116,7 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
 
           {/* Contador discreto de fotos si hay varias */}
           {vehiculo.fotos?.length > 1 && (
-            <span className="absolute bottom-3 left-3 bg-gray-900/75 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg backdrop-blur-sm pointer-events-none">
+            <span className="absolute bottom-3 left-3 bg-zinc-950/85 text-white text-[11px] font-bold px-2.5 py-1 rounded tabular-nums pointer-events-none">
               {vehiculo.fotos.length} fotos
             </span>
           )}
@@ -129,7 +128,7 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
             <div className="flex items-start justify-between gap-3 mb-1">
               <div className="min-w-0">
                 <h3
-                  className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-gray-900 dark:text-white leading-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words"
+                  className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-zinc-900 dark:text-white leading-tight group-hover:text-[#1b3b8a] dark:group-hover:text-blue-400 transition-colors break-words"
                   title={marca || marcaModelo}
                 >
                   {marca || marcaModelo}
@@ -236,17 +235,17 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
               </p>
               {precioFormatted ? (
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <span className="text-2xl sm:text-3xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight tabular-nums">
                     {precioFormatted}
                   </span>
                   {vehiculo.comercial?.masIva && (
-                    <span className="text-xs font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2.5 py-0.5 rounded-full">
+                    <span className="text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">
                       + IVA
                     </span>
                   )}
                 </div>
               ) : (
-                <span className="text-base font-bold text-gray-500 dark:text-gray-400">
+                <span className="text-base font-bold text-zinc-500 dark:text-zinc-400">
                   Consultar precio
                 </span>
               )}
@@ -261,16 +260,16 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                     e.stopPropagation();
                     window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
                   }}
-                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
                   title="Contactar por WhatsApp con el link de este vehículo"
                 >
                   <MessageCircle className="w-4 h-4" />
                   Contactar
                 </button>
               )}
-              <span className="inline-flex items-center gap-2 bg-gray-100 dark:bg-gray-700/70 group-hover:bg-indigo-600 text-gray-800 dark:text-gray-100 group-hover:text-white font-bold text-sm px-4 py-2.5 rounded-xl transition-colors">
+              <span className="inline-flex items-center gap-2 bg-[#1b3b8a] group-hover:bg-[#142c68] text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-colors">
                 Ver detalles
-                <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </span>
             </div>
           </div>

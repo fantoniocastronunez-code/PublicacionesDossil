@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
-import { ArrowLeft, Copy, CheckCircle2, Share2, Save, Globe, ShoppingBag, Car, Store, XCircle, Camera, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Copy, CheckCircle2, Share2, Save, Globe, Store, XCircle, Camera, Image as ImageIcon } from 'lucide-react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import * as htmlToImage from 'html-to-image';
@@ -108,7 +108,7 @@ export default function PublishVehicle() {
             title: '¡Imagen copiada!',
             text: 'Puedes pegarla en cualquier chat.'
           });
-        } catch (clipErr) {
+        } catch {
           const file = new File([blob], `reporte-${patente || 'vehiculo'}.png`, { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
@@ -342,12 +342,6 @@ AUTOMOTRIZ DOSSIL, LÍDER EN VEHÍCULOS DE TRABAJO!!
 
   const ReportCardContent = ({ isExport = false }) => (
     <>
-      {isExport ? null : (
-        <>
-          <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl -ml-10 -mb-10"></div>
-        </>
-      )}
       
       <div className={`relative z-10 text-center ${isExport ? 'mb-10 mt-4' : 'mb-8'}`}>
         <h3 

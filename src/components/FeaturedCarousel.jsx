@@ -162,31 +162,30 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
         )}
       </div>
 
-      {/* Card hero grande del carrusel */}
-      <div className="relative rounded-3xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg hover:shadow-2xl transition-shadow duration-300">
+      {/* Card hero grande del carrusel — diseño editorial limpio sin degradados */}
+      <div className="relative rounded-2xl overflow-hidden bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 shadow-sm hover:shadow-lg transition-shadow duration-300">
         <Link
           key={vehiculo.id}
           to={`/vehiculo/${vehiculo.id}`}
           className="group grid grid-cols-1 lg:grid-cols-12"
         >
           {/* Imagen grande */}
-          <div className="relative lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[390px] xl:min-h-[420px] overflow-hidden bg-gray-900">
+          <div className="relative lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[390px] xl:min-h-[420px] overflow-hidden bg-zinc-900">
             <img
               src={imagenPrincipal}
               alt={marcaModelo}
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15 pointer-events-none" />
 
-            {/* Badges sobre la foto */}
+            {/* Etiquetas sólidas sobre la foto */}
             <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-2 z-10 pointer-events-none">
-              <span className="inline-flex items-center gap-1.5 bg-gray-950/85 backdrop-blur-sm text-amber-400 text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-xl border border-amber-400/40 shadow-lg">
-                <Star className="w-3.5 h-3.5 fill-amber-400" /> Destacado
+              <span className="inline-flex items-center gap-1.5 bg-[#dc2626] text-white text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded-md shadow">
+                <Star className="w-3.5 h-3.5 fill-white" /> Destacado
               </span>
               {etiquetas.map((tag) => (
                 <span
                   key={tag}
-                  className="bg-amber-400/95 text-neutral-950 text-xs font-black uppercase tracking-wide px-3 py-1.5 rounded-xl shadow-md border border-amber-300/60"
+                  className="bg-amber-400 text-zinc-950 text-[11px] font-extrabold uppercase tracking-wide px-2.5 py-1.5 rounded-md shadow"
                 >
                   {tag}
                 </span>
@@ -194,22 +193,23 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
             </div>
 
             {vehiculo.fotos?.length > 1 && (
-              <span className="absolute bottom-4 left-4 bg-gray-900/75 text-white text-xs font-bold px-3 py-1 rounded-full backdrop-blur-sm pointer-events-none">
+              <span className="absolute bottom-4 left-4 bg-zinc-950/85 text-white text-xs font-bold px-3 py-1 rounded-md tabular-nums pointer-events-none">
                 {vehiculo.fotos.length} fotos
               </span>
             )}
           </div>
 
-          {/* Panel de información grande */}
-          <div className="lg:col-span-5 p-6 sm:p-8 xl:p-10 flex flex-col justify-between bg-gradient-to-br from-white via-white to-indigo-50/40 dark:from-gray-800 dark:via-gray-800 dark:to-gray-900/90">
+          {/* Panel de información plano y nítido */}
+          <div className="lg:col-span-5 p-6 sm:p-8 xl:p-10 flex flex-col justify-between bg-white dark:bg-[#14171d] border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800">
             <div>
+              <div className="w-10 h-1 bg-[#dc2626] mb-4" />
               <div className="flex items-start justify-between gap-3 mb-2">
-                <h3 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-gray-900 dark:text-white leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words">
+                <h3 className="text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-zinc-900 dark:text-white leading-none group-hover:text-[#1b3b8a] dark:group-hover:text-blue-400 transition-colors break-words">
                   {marca || marcaModelo}
                 </h3>
                 {anio && (
-                  <span className="shrink-0 inline-flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm font-extrabold px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/60">
-                    <Calendar className="w-4 h-4" />
+                  <span className="shrink-0 inline-flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-sm font-bold px-3 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 tabular-nums">
+                    <Calendar className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
                     {anio}
                   </span>
                 )}
@@ -287,23 +287,23 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                 </p>
                 {precioFormatted ? (
                   <div className="flex items-baseline gap-2 flex-wrap">
-                    <span className="text-3xl sm:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                    <span className="text-3xl sm:text-4xl font-extrabold text-zinc-900 dark:text-white tracking-tight tabular-nums">
                       {precioFormatted}
                     </span>
                     {vehiculo.comercial?.masIva && (
-                      <span className="text-xs font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">
+                      <span className="text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-2.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700">
                         + IVA
                       </span>
                     )}
                   </div>
                 ) : (
-                  <span className="text-lg font-bold text-gray-500 dark:text-gray-400">
+                  <span className="text-lg font-bold text-zinc-500 dark:text-zinc-400">
                     Consultar precio
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {whatsappUrl && (
                   <button
                     type="button"
@@ -312,16 +312,16 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                       e.stopPropagation();
                       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
                     }}
-                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base px-4 py-3 rounded-2xl shadow-md transition-all cursor-pointer"
+                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-colors cursor-pointer"
                     title="Contactar por WhatsApp con el link de este vehículo"
                   >
-                    <MessageCircle className="w-5 h-5" />
+                    <MessageCircle className="w-4 h-4" />
                     Contactar
                   </button>
                 )}
-                <span className="inline-flex items-center gap-2 bg-indigo-600 group-hover:bg-indigo-700 text-white font-bold text-sm sm:text-base px-5 py-3 rounded-2xl shadow-md transition-all">
+                <span className="inline-flex items-center gap-2 bg-[#1b3b8a] group-hover:bg-[#142c68] text-white font-bold text-sm px-5 py-2.5 rounded-lg transition-colors">
                   Ver publicación
-                  <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </span>
               </div>
             </div>
@@ -339,10 +339,10 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                 key={v.id}
                 type="button"
                 onClick={() => setActiveIndex(idx)}
-                className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+                className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                   active
-                    ? 'w-8 bg-indigo-600 dark:bg-indigo-400'
-                    : 'w-2.5 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'
+                    ? 'w-8 bg-[#1b3b8a] dark:bg-white'
+                    : 'w-2 bg-zinc-300 dark:bg-zinc-700 hover:bg-zinc-400 dark:hover:bg-zinc-500'
                 }`}
                 aria-label={`Ver destacado ${idx + 1}`}
                 aria-current={active ? 'true' : undefined}
