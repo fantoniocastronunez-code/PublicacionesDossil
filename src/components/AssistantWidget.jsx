@@ -17,11 +17,11 @@ import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsS
 import { buildPublicVehicleSummary, recommendVehiclesLocally } from '../utils/stockAdvisor';
 
 const QUICK_PROMPTS = [
+  'Camión con equipo de frío -18°C',
   'Camión para 5.000 kg o pallets',
   'Camioneta 4x4 para trabajo',
   'Furgón cerrado para reparto',
   'Vehículo bajo $20 millones',
-  'Pocos km y único dueño',
 ];
 
 const WELCOME_MSG = {

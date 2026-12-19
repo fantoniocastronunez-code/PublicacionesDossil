@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
-import { CheckCircle2, ChevronRight, UploadCloud, Loader2, ArrowLeft, ArrowRight, Trash2, Star, FileSpreadsheet, Link as LinkIcon, FileText, FolderOpen, Tag, Plus, X } from 'lucide-react';
+import { CheckCircle2, ChevronRight, UploadCloud, Loader2, ArrowLeft, ArrowRight, Trash2, Star, FileSpreadsheet, Link as LinkIcon, FileText, FolderOpen, Tag, Plus, X, Snowflake, Package } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import { CATEGORIAS, TIPOS_VEHICULO, MARCAS_MODELOS } from '../data/catalog';
@@ -17,6 +17,22 @@ const ETIQUETAS_SUGERIDAS = [
   'LISTO PARA TRABAJAR',
 ];
 
+const CARROCERIAS_SUGERIDAS = [
+  'Furgón Carga General',
+  'Furgón Refrigerado / Isotérmico',
+  'Plano / Baranda',
+  'Tolva',
+  'Chasis Cabina',
+  'Estanque',
+  'Grúa / Pluma',
+  'Doble Cabina',
+  'Cabina Simple',
+  'Furgón Cerrado',
+  'Sedán',
+  'Hatchback',
+  'SUV',
+];
+
 export default function AddVehicle() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -28,7 +44,22 @@ export default function AddVehicle() {
 
   const [formData, setFormData] = useState({
     patente: '',
-    fichaTecnica: { categoria: 'Liviano', tipoVehiculo: 'Auto (Sedán/Hatchback)', marca: '', modelo: '', version: '', anio: '', kilometraje: '', vin: '', numeroMotor: '' },
+    fichaTecnica: {
+      categoria: 'Liviano',
+      tipoVehiculo: 'Auto (Sedán/Hatchback)',
+      marca: '',
+      modelo: '',
+      version: '',
+      anio: '',
+      kilometraje: '',
+      vin: '',
+      numeroMotor: '',
+      tipoCarroceria: '',
+      capacidadCarga: '',
+      tieneEquipoFrio: false,
+      temperaturaFrio: '',
+      medidasCarroceria: ''
+    },
     comercial: { tituloPublicacion: '', descripcion: '', precio: '', masIva: false },
     publicaciones: { webNativa: '', mercadoLibre: '', autosUsados: '', fbMarketplace: '' },
     etiquetas: [],
@@ -56,7 +87,12 @@ export default function AddVehicle() {
             anio: vehiculoExistente.fichaTecnica?.anio || '',
             kilometraje: vehiculoExistente.fichaTecnica?.kilometraje || '',
             vin: vehiculoExistente.fichaTecnica?.vin || '',
-            numeroMotor: vehiculoExistente.fichaTecnica?.numeroMotor || ''
+            numeroMotor: vehiculoExistente.fichaTecnica?.numeroMotor || '',
+            tipoCarroceria: vehiculoExistente.fichaTecnica?.tipoCarroceria || '',
+            capacidadCarga: vehiculoExistente.fichaTecnica?.capacidadCarga || '',
+            tieneEquipoFrio: Boolean(vehiculoExistente.fichaTecnica?.tieneEquipoFrio),
+            temperaturaFrio: vehiculoExistente.fichaTecnica?.temperaturaFrio || '',
+            medidasCarroceria: vehiculoExistente.fichaTecnica?.medidasCarroceria || ''
           },
           comercial: {
             tituloPublicacion: vehiculoExistente.comercial?.tituloPublicacion || '',
@@ -533,6 +569,108 @@ export default function AddVehicle() {
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Número de Motor (Opcional)</label>
                 <input type="text" name="numeroMotor" value={formData.fichaTecnica.numeroMotor} onChange={handleFichaChange} className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors" placeholder="Número de motor" />
               </div>
+              </div>
+
+              <h2 className="text-xl font-bold mt-10 mb-2 text-gray-800 dark:text-gray-100 border-t border-gray-200 dark:border-gray-700 pt-8 flex items-center gap-2">
+                <Package className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                Carrocería, Carga y Equipo de Frío
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-6">
+                Estos datos ayudan al <strong>Asistente IA</strong> a recomendar el vehículo exacto según la carga, medidas y temperatura que necesite el cliente.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tipo de Carrocería (Opcional)</label>
+                  <input
+                    type="text"
+                    name="tipoCarroceria"
+                    list="carrocerias-list"
+                    value={formData.fichaTecnica.tipoCarroceria || ''}
+                    onChange={handleFichaChange}
+                    maxLength={120}
+                    className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
+                    placeholder="Ej: Furgón Carga General, Plano, Refrigerado..."
+                  />
+                  <datalist id="carrocerias-list">
+                    {CARROCERIAS_SUGERIDAS.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Capacidad de Carga (kg) (Opcional)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    name="capacidadCarga"
+                    value={formData.fichaTecnica.capacidadCarga || ''}
+                    onChange={handleFichaChange}
+                    className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
+                    placeholder="Ej: 6500"
+                  />
+                </div>
+
+                <div className="col-span-1 sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Medidas de Carrocería (Largo × Ancho × Alto) (Opcional)</label>
+                  <input
+                    type="text"
+                    name="medidasCarroceria"
+                    maxLength={160}
+                    value={formData.fichaTecnica.medidasCarroceria || ''}
+                    onChange={handleFichaChange}
+                    className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
+                    placeholder="Ej: 6.40 x 2.25 x 2.44 mts (11 pallets / 35 m³)"
+                  />
+                </div>
+
+                <div className="col-span-1 sm:col-span-2 p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/50 space-y-4">
+                  <label className="flex items-center justify-between gap-4 cursor-pointer">
+                    <div className="flex items-center gap-3">
+                      <Snowflake className={`w-5 h-5 ${formData.fichaTecnica.tieneEquipoFrio ? 'text-sky-500' : 'text-gray-400'}`} />
+                      <div>
+                        <p className="text-sm font-bold text-gray-900 dark:text-white">¿Tiene equipo de frío?</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Activa esta opción si cuenta con cámara refrigerada o congelador.</p>
+                      </div>
+                    </div>
+                    <div className="relative shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.fichaTecnica.tieneEquipoFrio)}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            fichaTecnica: {
+                              ...prev.fichaTecnica,
+                              tieneEquipoFrio: e.target.checked,
+                              temperaturaFrio: e.target.checked ? prev.fichaTecnica.temperaturaFrio : '',
+                            },
+                          }))
+                        }
+                        className="sr-only"
+                      />
+                      <div className={`block w-14 h-8 rounded-full transition-colors ${formData.fichaTecnica.tieneEquipoFrio ? 'bg-sky-500' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
+                      <div className={`absolute left-1 top-1 bg-white w-6 h-6 rounded-full transition-transform ${formData.fichaTecnica.tieneEquipoFrio ? 'translate-x-6' : ''}`}></div>
+                    </div>
+                  </label>
+
+                  {formData.fichaTecnica.tieneEquipoFrio && (
+                    <div>
+                      <label className="block text-sm font-semibold text-sky-900 dark:text-sky-200 mb-1">
+                        ¿A cuántos grados enfría?
+                      </label>
+                      <input
+                        type="text"
+                        name="temperaturaFrio"
+                        maxLength={60}
+                        value={formData.fichaTecnica.temperaturaFrio || ''}
+                        onChange={handleFichaChange}
+                        className="w-full rounded-lg bg-white dark:bg-gray-900 border border-sky-300 dark:border-sky-700 px-4 py-2 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                        placeholder="Ej: -18°C, -20°C o 0°C a 5°C"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               <h2 className="text-xl font-bold mt-10 mb-6 text-gray-800 dark:text-gray-100 border-t border-gray-200 dark:border-gray-700 pt-8">Datos Comerciales</h2>

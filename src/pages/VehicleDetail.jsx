@@ -20,6 +20,9 @@ import {
   Layers,
   Eye,
   MessageCircle,
+  Snowflake,
+  Package,
+  Ruler,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -388,7 +391,7 @@ export default function VehicleDetail() {
                   </p>
                 </div>
 
-                <div>
+                <div className="col-span-2">
                   <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
                     <Gauge className="w-4 h-4" /> Kilometraje
                   </p>
@@ -398,6 +401,52 @@ export default function VehicleDetail() {
                       : '-'}
                   </p>
                 </div>
+
+                {vehiculo.fichaTecnica?.tipoCarroceria && (
+                  <div className="col-span-2">
+                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                      <Package className="w-4 h-4" /> Tipo de Carrocería
+                    </p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100">
+                      {vehiculo.fichaTecnica.tipoCarroceria}
+                    </p>
+                  </div>
+                )}
+
+                {vehiculo.fichaTecnica?.capacidadCarga && (
+                  <div>
+                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                      <Package className="w-4 h-4" /> Capacidad de Carga
+                    </p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100">
+                      {Number(vehiculo.fichaTecnica.capacidadCarga)
+                        ? `${Number(vehiculo.fichaTecnica.capacidadCarga).toLocaleString('es-CL')} kg`
+                        : vehiculo.fichaTecnica.capacidadCarga}
+                    </p>
+                  </div>
+                )}
+
+                {vehiculo.fichaTecnica?.tieneEquipoFrio && (
+                  <div>
+                    <p className="text-sky-600 dark:text-sky-400 flex items-center gap-1 font-medium">
+                      <Snowflake className="w-4 h-4" /> Equipo de Frío
+                    </p>
+                    <p className="font-bold text-sky-700 dark:text-sky-300">
+                      Sí{vehiculo.fichaTecnica?.temperaturaFrio ? ` (${vehiculo.fichaTecnica.temperaturaFrio})` : ''}
+                    </p>
+                  </div>
+                )}
+
+                {vehiculo.fichaTecnica?.medidasCarroceria && (
+                  <div className="col-span-2">
+                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                      <Ruler className="w-4 h-4" /> Medidas de Carrocería
+                    </p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100">
+                      {vehiculo.fichaTecnica.medidasCarroceria}
+                    </p>
+                  </div>
+                )}
 
                 {isStaff && (
                   <>

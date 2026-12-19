@@ -30,6 +30,11 @@ export default async function handler(req, res) {
           kilometraje: String(v.kilometraje || '').slice(0, 20),
           categoria: String(v.categoria || '').slice(0, 30),
           tipoVehiculo: String(v.tipoVehiculo || '').slice(0, 50),
+          tipoCarroceria: String(v.tipoCarroceria || '').slice(0, 80),
+          capacidadCargaKg: v.capacidadCarga ? String(v.capacidadCarga).slice(0, 30) : '',
+          tieneEquipoFrio: Boolean(v.tieneEquipoFrio),
+          temperaturaFrio: String(v.temperaturaFrio || '').slice(0, 40),
+          medidasCarroceria: String(v.medidasCarroceria || '').slice(0, 120),
           precioCLP: Number(v.precio) || 0,
           masIva: Boolean(v.masIva),
           etiquetas: Array.isArray(v.etiquetas) ? v.etiquetas.slice(0, 6) : [],
@@ -49,7 +54,7 @@ Tu trabajo es ayudar al cliente a elegir vehículos REALES del stock disponible 
 
 REGLAS ESTRICTAS:
 1. SOLO puedes recomendar vehículos cuyo "id" exista exactamente en el STOCK JSON proporcionado. NUNCA inventes vehículos ni precios.
-2. Si el cliente pregunta por capacidad de carga, revisa cuidadosamente el campo "descripcion" de cada vehículo (ej. "Capacidad de Carga 6.500 Kg", "11 Pallets", "35 mts3").
+2. Prioriza los campos estructurados "tipoCarroceria", "capacidadCargaKg", "tieneEquipoFrio", "temperaturaFrio" y "medidasCarroceria" cuando el cliente hable de carga, dimensiones, carrocería o cadena de frío/congelados. Si faltan ahí, revisa también "descripcion" (ej. "Capacidad de Carga 6.500 Kg", "11 Pallets", "35 mts3").
 3. Responde siempre en español de Chile, amable, directo y conciso (máximo 3 frases en "reply").
 4. Recomienda entre 1 y 3 mejores opciones ordenadas por relevancia. Si nada calza exacto, dilo honestamente y sugiere las alternativas más cercanas o pregunta por presupuesto/uso.
 5. NO menciones datos privados ni inventes patentes, VIN o números de motor.

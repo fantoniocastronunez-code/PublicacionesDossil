@@ -12,6 +12,8 @@ import {
   CarFront,
   Star,
   MessageCircle,
+  Snowflake,
+  Package,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -69,6 +71,10 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
   const version = vehiculo.fichaTecnica?.version || '';
   const anio = vehiculo.fichaTecnica?.anio || '';
   const tipoVehiculo = vehiculo.fichaTecnica?.tipoVehiculo || '';
+  const tipoCarroceria = vehiculo.fichaTecnica?.tipoCarroceria || '';
+  const capacidadCarga = vehiculo.fichaTecnica?.capacidadCarga || '';
+  const tieneEquipoFrio = Boolean(vehiculo.fichaTecnica?.tieneEquipoFrio);
+  const temperaturaFrio = vehiculo.fichaTecnica?.temperaturaFrio || '';
   const kilometraje = vehiculo.fichaTecnica?.kilometraje;
   const visitas = Number(vehiculo.visitas || 0);
 
@@ -177,7 +183,35 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                     <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 dark:text-gray-400 sm:hidden">
                       Tipo
                     </span>
-                    <span className="text-xs sm:text-sm font-bold truncate">{tipoVehiculo}</span>
+                    <span className="text-xs sm:text-sm font-bold truncate">
+                      {tipoCarroceria || tipoVehiculo}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {capacidadCarga && (
+                <div className="inline-flex items-center gap-2 bg-gray-50 dark:bg-gray-700/50 text-gray-800 dark:text-gray-100 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                  <Package className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                  <div className="leading-tight min-w-0">
+                    <span className="block text-[10px] uppercase font-bold tracking-wider text-gray-400 sm:hidden">
+                      Carga
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold truncate">
+                      {Number(capacidadCarga) ? `${Number(capacidadCarga).toLocaleString('es-CL')} kg` : capacidadCarga}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {tieneEquipoFrio && (
+                <div className="inline-flex items-center gap-2 bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-800/60">
+                  <Snowflake className="w-4 h-4 text-sky-500 shrink-0" />
+                  <div className="leading-tight min-w-0">
+                    <span className="block text-[10px] uppercase font-bold tracking-wider text-sky-500/80 sm:hidden">
+                      Frío
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold truncate">
+                      Frío{temperaturaFrio ? ` ${temperaturaFrio}` : ''}
+                    </span>
                   </div>
                 </div>
               )}
@@ -249,8 +283,8 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
   return (
     <div
       className={`group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-xl border overflow-hidden transition-all duration-300 flex flex-col md:flex-row ${isSelected
-          ? 'border-red-500 ring-2 ring-red-500 ring-opacity-50'
-          : 'border-gray-200 dark:border-gray-700'
+        ? 'border-red-500 ring-2 ring-red-500 ring-opacity-50'
+        : 'border-gray-200 dark:border-gray-700'
         }`}
     >
       {/* Foto a la izquierda */}
@@ -297,8 +331,8 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
               }}
               disabled={updatingPago}
               className={`backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm transition-colors cursor-pointer ${vehiculo.pagoPublicacion
-                  ? 'bg-green-500/90 text-white hover:bg-green-600/90'
-                  : 'bg-red-500/90 text-white hover:bg-red-600/90'
+                ? 'bg-green-500/90 text-white hover:bg-green-600/90'
+                : 'bg-red-500/90 text-white hover:bg-red-600/90'
                 }`}
               title={vehiculo.pagoPublicacion ? 'Marcar como No Pagada' : 'Marcar como Pagada'}
             >
@@ -397,8 +431,8 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                 onClick={handleToggleDestacado}
                 disabled={updatingDestacado}
                 className={`flex items-center justify-center gap-1.5 font-semibold px-3.5 py-2.5 rounded-xl transition-colors border text-sm cursor-pointer disabled:opacity-60 ${vehiculo.destacado
-                    ? 'bg-amber-400 text-neutral-950 border-amber-400 hover:bg-amber-300 shadow-sm'
-                    : 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                  ? 'bg-amber-400 text-neutral-950 border-amber-400 hover:bg-amber-300 shadow-sm'
+                  : 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-900/40'
                   }`}
                 title={vehiculo.destacado ? 'Quitar de Vehículos Destacados' : 'Mostrar en Vehículos Destacados'}
               >
