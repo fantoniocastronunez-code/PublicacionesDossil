@@ -48,6 +48,21 @@ service cloud.firestore {
     //   - updatedBy: string (optional, <= 200 chars)
     //   - updatedAt: timestamp (optional)
     //
+    // Document ID: "empresa" (PRIVATE — contains company RUT, address, legal rep C.I.)
+    // Read: Super Admin or active authorized users. Write: Super Admin or active admin role.
+    // Fields:
+    //   - razonSocial: string (required, 1..200 chars)
+    //   - rut: string (required, 1..30 chars)
+    //   - domicilio: string (optional, <= 200 chars)
+    //   - comuna: string (optional, <= 100 chars)
+    //   - region: string (optional, <= 100 chars)
+    //   - representanteNombre: string (optional, <= 160 chars)
+    //   - representanteRut: string (optional, <= 30 chars)
+    //   - representanteNacionalidad: string (optional, <= 80 chars)
+    //   - ciudadFirma: string (optional, <= 100 chars)
+    //   - updatedBy: string (optional, <= 200 chars)
+    //   - updatedAt: timestamp (optional)
+    //
     // Collection: tasaciones
     // Document ID: auto-generated Firestore ID
     // Fields ("Compramos tu Vehículo" public submission, PII-protected read):
@@ -145,6 +160,14 @@ service cloud.firestore {
     // this helper so Super Admin incurs 0 extra Firestore reads.
     function isActiveAuthorizedUser() {
       return hasVerifiedEmail() && exists(userDocPath()) && isActiveUserDoc();
+    }
+
+    // Reads authorized_users/{email} once via `let` to confirm active == true and role == 'admin'.
+    // Callers MUST verify `hasVerifiedEmail() && exists(userDocPath())` first.
+    function isActiveAdminDoc() {
+      let uData = userDoc();
+      return 'active' in uData && uData.active == true
+        && 'role' in uData && uData.role == 'admin';
     }
 
     // ===============================================================
@@ -502,6 +525,26 @@ service cloud.firestore {
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function isValidEmpresaSettings(data) {
+      return data.keys().hasOnly([
+          'razonSocial', 'rut', 'domicilio', 'comuna', 'region',
+          'representanteNombre', 'representanteRut', 'representanteNacionalidad',
+          'ciudadFirma', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasAll(['razonSocial', 'rut'])
+        && isValidRequiredString(data, 'razonSocial', 1, 200)
+        && isValidRequiredString(data, 'rut', 1, 30)
+        && isValidOptionalString(data, 'domicilio', 200)
+        && isValidOptionalString(data, 'comuna', 100)
+        && isValidOptionalString(data, 'region', 100)
+        && isValidOptionalString(data, 'representanteNombre', 160)
+        && isValidOptionalString(data, 'representanteRut', 30)
+        && isValidOptionalString(data, 'representanteNacionalidad', 80)
+        && isValidOptionalString(data, 'ciudadFirma', 100)
+        && isValidOptionalString(data, 'updatedBy', 200)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     // ===============================================================
     // Domain Validators: tasaciones (ultra-lean for Firestore's
     // 1,000-expression evaluation limit; max call depth 2)
@@ -643,12 +686,25 @@ service cloud.firestore {
     match /settings/{docId} {
       // Explicitly requested public read-only access strictly for 'general'
       // so visitors' WhatsApp Contactar buttons work without signing in.
-      allow read: if docId == 'general';
+      // Private company seller details ('empresa') contain RUT, address, and
+      // legal representative C.I., so read access is restricted to Super Admin
+      // and active authorized staff.
+      allow read: if docId == 'general'
+        || (docId == 'empresa' && (isSuperAdmin() || isActiveAuthorizedUser()));
 
-      // Only Super Admin may create or update general app settings with strict validation.
-      allow create, update: if docId == 'general'
-        && isSuperAdmin()
-        && isValidGeneralSettings(request.resource.data);
+      // Only Super Admin may create or update general app settings.
+      // Company seller settings ('empresa') may be created or updated by
+      // Super Admin or active authorized users with role == 'admin'.
+      allow create, update: if (
+          docId == 'general'
+          && isSuperAdmin()
+          && isValidGeneralSettings(request.resource.data)
+        )
+        || (
+          docId == 'empresa'
+          && (isSuperAdmin() || (hasVerifiedEmail() && exists(userDocPath()) && isActiveAdminDoc()))
+          && isValidEmpresaSettings(request.resource.data)
+        );
 
       // Disallow deleting settings documents.
       allow delete: if false;

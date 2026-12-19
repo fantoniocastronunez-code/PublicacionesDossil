@@ -11,6 +11,7 @@ import Login from './pages/Login';
 import AdminUsers from './pages/AdminUsers';
 import SellVehicle from './pages/SellVehicle';
 import PurchaseRequests from './pages/PurchaseRequests';
+import GenerateSale from './pages/GenerateSale';
 import { useThemeStore } from './store/useThemeStore';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -73,6 +74,14 @@ function App() {
               element={
                 <ProtectedRoute permission="publish">
                   <PublishVehicle />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/vehiculo/:id/venta"
+              element={
+                <ProtectedRoute>
+                  <GenerateSale />
                 </ProtectedRoute>
               }
             />

@@ -1,7 +1,7 @@
 {
   "name": "app-publicaciones-dossil",
   "private": true,
-  "version": "1.7.3",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "express": "^5.2.1",
     "firebase": "^12.17.1",
     "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.31.0",
     "multer": "^2.4.0",
     "react": "^19.2.8",

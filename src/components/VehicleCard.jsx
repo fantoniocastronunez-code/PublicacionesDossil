@@ -14,6 +14,7 @@ import {
   MessageCircle,
   Snowflake,
   Package,
+  FileCheck2,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -464,6 +465,14 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                 <span className="hidden sm:inline">Publicar</span>
               </Link>
             )}
+            <Link
+              to={`/vehiculo/${vehiculo.id}/venta`}
+              className="flex items-center justify-center gap-1.5 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold px-4 py-2.5 rounded-lg transition-colors text-sm"
+              title="Generar venta y descargar contrato de compraventa PDF"
+            >
+              <FileCheck2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Generar Venta</span>
+            </Link>
             <Link
               to={`/vehiculo/${vehiculo.id}`}
               className="flex items-center justify-center gap-2 bg-gray-50 dark:bg-gray-700/50 text-indigo-600 dark:text-indigo-400 font-semibold px-4 py-2.5 rounded-xl transition-colors border border-gray-100 dark:border-gray-600 hover:bg-indigo-50 dark:hover:bg-gray-700 text-sm"

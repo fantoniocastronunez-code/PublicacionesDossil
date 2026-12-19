@@ -23,6 +23,7 @@ import {
   Snowflake,
   Package,
   Ruler,
+  FileCheck2,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -144,8 +145,15 @@ export default function VehicleDetail() {
           <ArrowLeft className="w-5 h-5" /> Volver al catálogo
         </Link>
 
-        {(canPublish || canEdit) && (
-          <div className="flex gap-3">
+        {isStaff && (
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              to={`/vehiculo/${id}/venta`}
+              className="inline-flex items-center gap-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white px-4 py-2 rounded-lg transition-colors font-bold text-sm"
+            >
+              <FileCheck2 className="w-4 h-4" />
+              <span>Generar Venta</span>
+            </Link>
             {canPublish && (
               <Link
                 to={`/vehiculo/${id}/publicar`}

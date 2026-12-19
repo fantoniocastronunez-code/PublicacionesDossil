@@ -32,6 +32,8 @@ import Swal from 'sweetalert2';
 import { db } from '../config/firebase';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
+import { useCompanyStore } from '../store/useCompanyStore';
+import CompanySettingsForm from '../components/CompanySettingsForm';
 import {
   SUPER_ADMIN_EMAIL,
   PERMISSION_DEFS,
@@ -61,6 +63,14 @@ export default function AdminUsers() {
     saving: savingWa,
     saveWhatsAppSettings,
   } = useSettingsStore();
+  const subscribeCompany = useCompanyStore((s) => s.subscribeCompany);
+
+  useEffect(() => {
+    const unsub = subscribeCompany();
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [subscribeCompany]);
 
   const [waNumber, setWaNumber] = useState('');
   const [waMessage, setWaMessage] = useState('Hola, me interesa este vehículo:');
@@ -490,6 +500,11 @@ export default function AdminUsers() {
           </button>
         </div>
       </form>
+
+      {/* Datos de la Empresa (Parte Vendedora) para Contratos de Compraventa PDF */}
+      <div className="mb-6">
+        <CompanySettingsForm />
+      </div>
 
       {/* Info notice */}
       <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40 text-blue-800 dark:text-blue-200 text-sm">
