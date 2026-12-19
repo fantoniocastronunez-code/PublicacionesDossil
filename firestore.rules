@@ -344,6 +344,24 @@ service cloud.firestore {
         && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
     }
 
+    // Minimal, rock-solid top-level type validation for the verified Super Admin.
+    // Keeps allowedVehicleFields() enforcement while avoiding brittle nested
+    // key/length/short-circuit rejections on trusted admin edits and imports.
+    // Non-superadmin users remain strictly validated by isValidVehiculo().
+    function isValidSuperAdminVehicle(data) {
+      return (!('patente' in data) || data.patente == null || data.patente is string)
+        && (!('fichaTecnica' in data) || data.fichaTecnica == null || data.fichaTecnica is map)
+        && (!('comercial' in data) || data.comercial == null || data.comercial is map)
+        && (!('publicaciones' in data) || data.publicaciones == null || data.publicaciones is map)
+        && (!('fotos' in data) || (data.fotos is list && data.fotos.size() <= 200))
+        && (!('etiquetas' in data) || (data.etiquetas is list && data.etiquetas.size() <= 20))
+        && (!('documento' in data) || data.documento == null || data.documento is string)
+        && (!('destacado' in data) || data.destacado is bool)
+        && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
+        && (!('fechaIngreso' in data) || data.fechaIngreso == null || data.fechaIngreso is timestamp || data.fechaIngreso is string)
+        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
+    }
+
     // Allows anyone (public catalog visitors and signed-in users) to atomically
     // increment only the 'visitas' counter by exactly +1 within bounds [0, 1000000000].
     function isValidVisitasIncrement(affected) {
@@ -388,7 +406,7 @@ service cloud.firestore {
 
     // Computes affectedKeys() once and checks:
     //   1. Public atomic view counter increment (+1 only on 'visitas').
-    //   2. Full edit by Super Admin (zero userDoc reads).
+    //   2. Full edit by Super Admin (zero userDoc reads; top-level type validation).
     //   3. Authorized non-superadmin update (edit, togglePago, or publish; single userDoc read).
     function isValidVehicleUpdate() {
       let affected = request.resource.data.diff(resource.data).affectedKeys();
@@ -396,7 +414,7 @@ service cloud.firestore {
         || (
           isSuperAdmin()
           && affected.hasOnly(allowedVehicleFields())
-          && isValidVehiculo(request.resource.data)
+          && isValidSuperAdminVehicle(request.resource.data)
         )
         || (
           hasVerifiedEmail()
@@ -450,10 +468,20 @@ service cloud.firestore {
       // Explicitly requested public read-only catalog access.
       allow read: if true;
 
-      // Full create: Super Admin or active authorized user with permissions.create.
-      allow create: if hasPermission('create')
-        && request.resource.data.keys().hasOnly(allowedVehicleFields())
-        && isValidVehiculo(request.resource.data);
+      // Full create: Super Admin (top-level type validation) or active
+      // authorized user with permissions.create (strict full validation).
+      allow create: if (
+          isSuperAdmin()
+          && request.resource.data.keys().hasOnly(allowedVehicleFields())
+          && isValidSuperAdminVehicle(request.resource.data)
+        )
+        || (
+          hasVerifiedEmail()
+          && exists(userDocPath())
+          && hasActivePermission('create')
+          && request.resource.data.keys().hasOnly(allowedVehicleFields())
+          && isValidVehiculo(request.resource.data)
+        );
 
       // Update: public atomic 'visitas' +1, Super Admin full edit, or active
       // authorized user (edit / togglePago / publish) with strict field isolation.

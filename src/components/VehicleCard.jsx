@@ -18,7 +18,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
 import ChileanPlate from './ChileanPlate';
 
-export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
+export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => { } }) {
   const { togglePagoPublicacion, toggleDestacado } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, isPublicPreview, can } = useAuthStore();
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
@@ -248,11 +248,10 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
   // Vista interna para equipo autorizado / Super Admin (formato lista horizontal)
   return (
     <div
-      className={`group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-xl border overflow-hidden transition-all duration-300 flex flex-col md:flex-row ${
-        isSelected
+      className={`group relative bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-xl border overflow-hidden transition-all duration-300 flex flex-col md:flex-row ${isSelected
           ? 'border-red-500 ring-2 ring-red-500 ring-opacity-50'
           : 'border-gray-200 dark:border-gray-700'
-      }`}
+        }`}
     >
       {/* Foto a la izquierda */}
       <div className="relative w-full md:w-80 lg:w-96 shrink-0 aspect-[4/3] md:aspect-auto md:min-h-[245px] overflow-hidden bg-gray-100 dark:bg-gray-900 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700">
@@ -297,20 +296,18 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                 togglePago();
               }}
               disabled={updatingPago}
-              className={`backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm transition-colors cursor-pointer ${
-                vehiculo.pagoPublicacion
+              className={`backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm transition-colors cursor-pointer ${vehiculo.pagoPublicacion
                   ? 'bg-green-500/90 text-white hover:bg-green-600/90'
                   : 'bg-red-500/90 text-white hover:bg-red-600/90'
-              }`}
+                }`}
               title={vehiculo.pagoPublicacion ? 'Marcar como No Pagada' : 'Marcar como Pagada'}
             >
               {vehiculo.pagoPublicacion ? 'Pagada' : 'No Pagada'}
             </button>
           ) : (
             <span
-              className={`backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm pointer-events-none ${
-                vehiculo.pagoPublicacion ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
-              }`}
+              className={`backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm pointer-events-none ${vehiculo.pagoPublicacion ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'
+                }`}
             >
               {vehiculo.pagoPublicacion ? 'Pagada' : 'No Pagada'}
             </span>
@@ -399,11 +396,10 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                 type="button"
                 onClick={handleToggleDestacado}
                 disabled={updatingDestacado}
-                className={`flex items-center justify-center gap-1.5 font-semibold px-3.5 py-2.5 rounded-xl transition-colors border text-sm cursor-pointer disabled:opacity-60 ${
-                  vehiculo.destacado
+                className={`flex items-center justify-center gap-1.5 font-semibold px-3.5 py-2.5 rounded-xl transition-colors border text-sm cursor-pointer disabled:opacity-60 ${vehiculo.destacado
                     ? 'bg-amber-400 text-neutral-950 border-amber-400 hover:bg-amber-300 shadow-sm'
                     : 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                }`}
+                  }`}
                 title={vehiculo.destacado ? 'Quitar de Vehículos Destacados' : 'Mostrar en Vehículos Destacados'}
               >
                 <Star className={`w-4 h-4 ${vehiculo.destacado ? 'fill-neutral-950' : ''}`} />

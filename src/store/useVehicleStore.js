@@ -204,8 +204,15 @@ export const useVehicleStore = create((set, get) => ({
       }));
 
     } catch (error) {
-      console.error("Error al actualizar el vehículo: ", error);
-      set({ error: error.message, loading: false });
+      console.error("Error al actualizar el vehículo: ", {
+        id,
+        code: error?.code,
+        message: error?.message,
+        keys: Object.keys(datosActualizados || {}),
+        etiquetasCount: Array.isArray(datosActualizados?.etiquetas) ? datosActualizados.etiquetas.length : 0,
+        fotosCount: Array.isArray(imagenes) ? imagenes.length : 0,
+      });
+      set({ error: error.code === 'permission-denied' ? `Sin permisos para guardar (ID: ${id}). Revisa tu sesión o recarga con Ctrl+Shift+R.` : error.message, loading: false });
     }
   },
 
