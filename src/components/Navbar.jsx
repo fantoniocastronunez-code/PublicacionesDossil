@@ -12,7 +12,11 @@ import {
   Crown,
   Eye,
   EyeOff,
+  ClipboardCheck,
+  BadgeDollarSign,
 } from 'lucide-react';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../config/firebase';
 import { useThemeStore } from '../store/useThemeStore';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -39,7 +43,22 @@ export default function Navbar() {
   const isRealStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingTasaciones, setPendingTasaciones] = useState(0);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isRealStaff || !db) {
+      setPendingTasaciones(0);
+      return;
+    }
+    const q = query(collection(db, 'tasaciones'), where('estado', '==', 'pendiente'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => setPendingTasaciones(snap.size),
+      () => setPendingTasaciones(0)
+    );
+    return () => unsub();
+  }, [isRealStaff]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -115,6 +134,32 @@ export default function Navbar() {
               <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
               <span className="hidden lg:inline">Actualizar</span>
             </button>
+
+            {(!isRealStaff || isPublicPreview) && (
+              <Link
+                to="/compramos-tu-vehiculo"
+                className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 sm:px-4 py-2 rounded-lg transition-all shadow-sm hover:shadow-md font-extrabold text-xs sm:text-sm tracking-wide whitespace-nowrap"
+              >
+                <BadgeDollarSign className="w-4 h-4 shrink-0" />
+                COMPRAMOS TU VEHÍCULO
+              </Link>
+            )}
+
+            {isRealStaff && !isPublicPreview && (
+              <Link
+                to="/admin/tasaciones"
+                className="relative flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors font-semibold border border-emerald-200 dark:border-emerald-800"
+                title="Solicitudes de compra (Compramos tu Vehículo)"
+              >
+                <ClipboardCheck className="w-5 h-5" />
+                <span className="hidden lg:inline">Tasaciones</span>
+                {pendingTasaciones > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow">
+                    {pendingTasaciones}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {isRealStaff && (
               <button
@@ -215,6 +260,26 @@ export default function Navbar() {
                           {isPublicPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           {isPublicPreview ? 'Volver a mi vista' : 'Vista de Público'}
                         </button>
+                      )}
+                      {isRealStaff && (
+                        <Link
+                          to="/admin/tasaciones"
+                          onClick={() => {
+                            setPublicPreview(false);
+                            setMenuOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                        >
+                          <span className="inline-flex items-center gap-2.5">
+                            <ClipboardCheck className="w-4 h-4" />
+                            Solicitudes de Compra
+                          </span>
+                          {pendingTasaciones > 0 && (
+                            <span className="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                              {pendingTasaciones}
+                            </span>
+                          )}
+                        </Link>
                       )}
                       {isSuperAdmin && (
                         <Link

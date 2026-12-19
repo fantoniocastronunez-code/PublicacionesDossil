@@ -8,6 +8,8 @@ import VehicleDetail from './pages/VehicleDetail';
 import PublishVehicle from './pages/PublishVehicle';
 import Login from './pages/Login';
 import AdminUsers from './pages/AdminUsers';
+import SellVehicle from './pages/SellVehicle';
+import PurchaseRequests from './pages/PurchaseRequests';
 import { useThemeStore } from './store/useThemeStore';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -47,6 +49,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/compramos-tu-vehiculo" element={<SellVehicle />} />
             <Route path="/vehiculo/:id" element={<VehicleDetail />} />
             <Route
               path="/agregar"
@@ -77,6 +80,14 @@ function App() {
               element={
                 <ProtectedRoute requireSuperAdmin>
                   <AdminUsers />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/tasaciones"
+              element={
+                <ProtectedRoute>
+                  <PurchaseRequests />
                 </ProtectedRoute>
               }
             />

@@ -48,6 +48,24 @@ service cloud.firestore {
     //   - updatedBy: string (optional, <= 200 chars)
     //   - updatedAt: timestamp (optional)
     //
+    // Collection: tasaciones
+    // Document ID: auto-generated Firestore ID
+    // Fields ("Compramos tu Vehículo" public submission, PII-protected read):
+    //   - vehiculo: map (required, keys: marca, modelo, version, anio, kilometraje, patente,
+    //       tipoVehiculo, tipoCarroceria, precioEsperado, observaciones)
+    //   - sinDanos: bool (optional)
+    //   - danos: list (optional, <= 50 items; marker { id, tipo: 'raya'|'abolladura', x, y, nota })
+    //   - documentos: map | null (optional, keys: anotaciones, autofact; each null, url string <= 2000,
+    //       or map { name <= 200, url <= 2000 })
+    //   - fotos: map | null (optional, keys: delantera, costadoPiloto, costadoCopiloto, atras,
+    //       interior, motor, detalles; single slots null or url string <= 2000, detalles list <= 20)
+    //   - contacto: map (required, keys: nombre, telefono, email, comuna) — CONTAINS PII
+    //   - estado: string (required, enum: "pendiente" | "en_revision" | "aprobada" | "rechazada";
+    //       must be "pendiente" on public create)
+    //   - notasInternas: string (optional, <= 2000 chars; must be absent or "" on public create)
+    //   - createdAt: timestamp (optional on create, immutable on update)
+    //   - updatedAt: timestamp (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -116,6 +134,19 @@ service cloud.firestore {
         || (hasVerifiedEmail() && exists(userDocPath()) && hasActivePermission(perm));
     }
 
+    // Reads authorized_users/{email} once via `let` to confirm active == true.
+    // Callers MUST verify `hasVerifiedEmail() && exists(userDocPath())` first.
+    function isActiveUserDoc() {
+      let uData = userDoc();
+      return 'active' in uData && uData.active == true;
+    }
+
+    // True for verified, active authorized users. Check isSuperAdmin() before calling
+    // this helper so Super Admin incurs 0 extra Firestore reads.
+    function isActiveAuthorizedUser() {
+      return hasVerifiedEmail() && exists(userDocPath()) && isActiveUserDoc();
+    }
+
     // ===============================================================
     // Helper Functions: Generic Validation
     // ===============================================================
@@ -123,6 +154,18 @@ service cloud.firestore {
     function isValidEmail(email) {
       return email is string
         && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidUrl(url) {
+      return url is string
+        && (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidRequiredString(mapData, field, minLen, maxLen) {
+      return field in mapData
+        && mapData[field] is string
+        && mapData[field].size() >= minLen
+        && mapData[field].size() <= maxLen;
     }
 
     function isValidOptionalString(mapData, field, maxLen) {
@@ -134,6 +177,14 @@ service cloud.firestore {
       return !(field in mapData)
         || mapData[field] == null
         || (mapData[field] is string && mapData[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNullableUrl(mapData, field, maxLen) {
+      return !(field in mapData)
+        || mapData[field] == null
+        || (mapData[field] is string
+            && mapData[field].size() <= maxLen
+            && (mapData[field].size() == 0 || isValidUrl(mapData[field])));
     }
 
     function isValidOptionalStringOrNumber(mapData, field, maxStrLen, minNum, maxNum) {
@@ -438,6 +489,199 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Domain Validators: tasaciones
+    // ===============================================================
+
+    function isValidTasacionVehiculo(v) {
+      let allowedKeys = [
+        'marca',
+        'modelo',
+        'version',
+        'anio',
+        'kilometraje',
+        'patente',
+        'tipoVehiculo',
+        'tipoCarroceria',
+        'precioEsperado',
+        'observaciones'
+      ];
+      return v is map
+        && v.keys().hasOnly(allowedKeys)
+        && v.keys().hasAll(['marca', 'modelo', 'anio', 'kilometraje', 'tipoVehiculo', 'tipoCarroceria'])
+        && isValidRequiredString(v, 'marca', 1, 100)
+        && isValidRequiredString(v, 'modelo', 1, 100)
+        && isValidOptionalString(v, 'version', 120)
+        && isValidRequiredString(v, 'anio', 1, 20)
+        && isValidRequiredString(v, 'kilometraje', 1, 30)
+        && isValidOptionalString(v, 'patente', 30)
+        && isValidRequiredString(v, 'tipoVehiculo', 1, 80)
+        && isValidRequiredString(v, 'tipoCarroceria', 1, 80)
+        && isValidOptionalString(v, 'precioEsperado', 30)
+        && isValidOptionalString(v, 'observaciones', 2000);
+    }
+
+    function isValidTasacionContacto(c) {
+      let allowedKeys = ['nombre', 'telefono', 'email', 'comuna'];
+      return c is map
+        && c.keys().hasOnly(allowedKeys)
+        && c.keys().hasAll(['nombre', 'telefono'])
+        && isValidRequiredString(c, 'nombre', 1, 120)
+        && isValidRequiredString(c, 'telefono', 6, 30)
+        && (!('email' in c) || (c.email is string && c.email.size() <= 254 && (c.email.size() == 0 || isValidEmail(c.email))))
+        && isValidOptionalString(c, 'comuna', 100);
+    }
+
+    function isValidTasacionDano(d) {
+      return d is map
+        && d.keys().hasOnly(['id', 'tipo', 'x', 'y', 'nota'])
+        && d.keys().hasAll(['id', 'tipo', 'x', 'y'])
+        && ((d.id is string && d.id.size() > 0 && d.id.size() <= 80) || (d.id is int && d.id >= 0))
+        && d.tipo in ['raya', 'abolladura']
+        && (d.x is int || d.x is float) && d.x >= 0 && d.x <= 10000
+        && (d.y is int || d.y is float) && d.y >= 0 && d.y <= 10000
+        && (!('nota' in d) || (d.nota is string && d.nota.size() <= 500));
+    }
+
+    // Validates list bound (<= 50) plus first and last markers to remain safely
+    // below Firestore's 1,000-expression evaluation limit per rule request.
+    function isValidTasacionDanos(danos) {
+      return danos is list
+        && danos.size() <= 50
+        && (
+          danos.size() == 0
+          || (isValidTasacionDano(danos[0])
+              && (danos.size() == 1 || isValidTasacionDano(danos[danos.size() - 1])))
+        );
+    }
+
+    function isValidTasacionDocMap(docMap) {
+      return docMap is map
+        && docMap.keys().hasOnly(['name', 'url'])
+        && isValidRequiredString(docMap, 'name', 1, 200)
+        && isValidRequiredString(docMap, 'url', 1, 2000)
+        && isValidUrl(docMap.url);
+    }
+
+    function isValidOptionalTasacionDoc(docs, field) {
+      return !(field in docs)
+        || docs[field] == null
+        || (docs[field] is string
+            && docs[field].size() <= 2000
+            && (docs[field].size() == 0 || isValidUrl(docs[field])))
+        || isValidTasacionDocMap(docs[field]);
+    }
+
+    function isValidTasacionDocumentos(docs) {
+      return docs == null
+        || (
+          docs is map
+          && docs.keys().hasOnly(['anotaciones', 'autofact'])
+          && isValidOptionalTasacionDoc(docs, 'anotaciones')
+          && isValidOptionalTasacionDoc(docs, 'autofact')
+        );
+    }
+
+    function isValidFotoUrlItem(val) {
+      return val is string && val.size() <= 2000 && isValidUrl(val);
+    }
+
+    // Deep inspection for up to 20 detail photo URLs (called only when
+    // detalles is list && detalles.size() > 0 && detalles.size() <= 20).
+    function isValidFotoDetallesItems(detalles) {
+      let n = detalles.size();
+      return isValidFotoUrlItem(detalles[0])
+        && (n <= 1 || isValidFotoUrlItem(detalles[1]))
+        && (n <= 2 || isValidFotoUrlItem(detalles[2]))
+        && (n <= 3 || isValidFotoUrlItem(detalles[3]))
+        && (n <= 4 || isValidFotoUrlItem(detalles[4]))
+        && (n <= 5 || isValidFotoUrlItem(detalles[5]))
+        && (n <= 6 || isValidFotoUrlItem(detalles[6]))
+        && (n <= 7 || isValidFotoUrlItem(detalles[7]))
+        && (n <= 8 || isValidFotoUrlItem(detalles[8]))
+        && (n <= 9 || isValidFotoUrlItem(detalles[9]))
+        && (n <= 10 || isValidFotoUrlItem(detalles[10]))
+        && (n <= 11 || isValidFotoUrlItem(detalles[11]))
+        && (n <= 12 || isValidFotoUrlItem(detalles[12]))
+        && (n <= 13 || isValidFotoUrlItem(detalles[13]))
+        && (n <= 14 || isValidFotoUrlItem(detalles[14]))
+        && (n <= 15 || isValidFotoUrlItem(detalles[15]))
+        && (n <= 16 || isValidFotoUrlItem(detalles[16]))
+        && (n <= 17 || isValidFotoUrlItem(detalles[17]))
+        && (n <= 18 || isValidFotoUrlItem(detalles[18]))
+        && (n <= 19 || isValidFotoUrlItem(detalles[19]));
+    }
+
+    function isValidTasacionFotos(fotos) {
+      let allowedKeys = [
+        'delantera',
+        'costadoPiloto',
+        'costadoCopiloto',
+        'atras',
+        'interior',
+        'motor',
+        'detalles'
+      ];
+      return fotos == null
+        || (
+          fotos is map
+          && fotos.keys().hasOnly(allowedKeys)
+          && isValidOptionalNullableUrl(fotos, 'delantera', 2000)
+          && isValidOptionalNullableUrl(fotos, 'costadoPiloto', 2000)
+          && isValidOptionalNullableUrl(fotos, 'costadoCopiloto', 2000)
+          && isValidOptionalNullableUrl(fotos, 'atras', 2000)
+          && isValidOptionalNullableUrl(fotos, 'interior', 2000)
+          && isValidOptionalNullableUrl(fotos, 'motor', 2000)
+          && (
+            !('detalles' in fotos)
+            || fotos.detalles == null
+            || (fotos.detalles is list
+                && fotos.detalles.size() <= 20
+                && (fotos.detalles.size() == 0 || isValidFotoDetallesItems(fotos.detalles)))
+          )
+        );
+    }
+
+    function isValidTasacionCreate(data) {
+      let allowedFields = [
+        'vehiculo',
+        'sinDanos',
+        'danos',
+        'documentos',
+        'fotos',
+        'contacto',
+        'estado',
+        'notasInternas',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedFields)
+        && data.keys().hasAll(['vehiculo', 'contacto', 'estado'])
+        && isValidTasacionVehiculo(data.vehiculo)
+        && isValidTasacionContacto(data.contacto)
+        && data.estado == 'pendiente'
+        && (!('notasInternas' in data) || data.notasInternas == '')
+        && (!('sinDanos' in data) || data.sinDanos is bool)
+        && (!('danos' in data) || isValidTasacionDanos(data.danos))
+        && (!('documentos' in data) || isValidTasacionDocumentos(data.documentos))
+        && (!('fotos' in data) || isValidTasacionFotos(data.fotos))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidTasacionUpdate(data) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'estado',
+          'notasInternas',
+          'updatedAt'
+        ])
+        && 'estado' in data
+        && data.estado is string
+        && data.estado in ['pendiente', 'en_revision', 'aprobada', 'rechazada']
+        && isValidOptionalString(data, 'notasInternas', 2000)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
     // Collection: authorized_users/{email}
     // ===============================================================
     match /authorized_users/{email} {
@@ -506,6 +750,26 @@ service cloud.firestore {
 
       // Disallow deleting settings documents.
       allow delete: if false;
+    }
+
+    // ===============================================================
+    // Collection: tasaciones/{requestId}
+    // ===============================================================
+    match /tasaciones/{requestId} {
+      // Contains PII (contacto): strictly restricted to Super Admin and active authorized users.
+      allow read: if isSuperAdmin() || isActiveAuthorizedUser();
+
+      // Explicitly requested public submission ("Compramos tu Vehículo" form)
+      // with strict schema, type, size, URL, and initial-state validation.
+      allow create: if isValidTasacionCreate(request.resource.data);
+
+      // Staff may only update workflow status, internal notes, and updatedAt.
+      // All submitted vehicle, damage, document, photo, contact, and createdAt fields are immutable.
+      allow update: if (isSuperAdmin() || isActiveAuthorizedUser())
+        && isValidTasacionUpdate(request.resource.data);
+
+      // Delete: Super Admin or active authorized user with permissions.delete.
+      allow delete: if hasPermission('delete');
     }
 
     // ===============================================================

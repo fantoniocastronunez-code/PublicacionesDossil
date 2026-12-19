@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import VehicleCard from '../components/VehicleCard';
@@ -15,6 +16,8 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Loader2,
+  BadgeDollarSign,
+  ArrowRight,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
@@ -251,6 +254,31 @@ export default function Home() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 transition-colors">
+      {/* Banner superior destacado: COMPRAMOS TU VEHÍCULO (visible en móvil y público) */}
+      {!isStaff && (
+        <Link
+          to="/compramos-tu-vehiculo"
+          className="mb-6 flex items-center justify-between gap-4 p-4 sm:px-6 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-md hover:shadow-lg transition-all group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <BadgeDollarSign className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm sm:text-base font-black uppercase tracking-wide leading-tight">
+                Compramos tu vehículo
+              </p>
+              <p className="text-xs sm:text-sm text-emerald-50/90 truncate">
+                Envía fotos y datos para recibir una evaluación rápida
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 inline-flex items-center gap-1.5 bg-white text-emerald-700 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-sm group-hover:translate-x-0.5 transition-transform">
+            Cotizar <ArrowRight className="w-4 h-4" />
+          </span>
+        </Link>
+      )}
+
       {/* Header estilo compra-venta */}
       <div className="mb-6 sm:mb-8 text-center sm:text-left flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
