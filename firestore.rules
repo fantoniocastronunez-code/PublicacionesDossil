@@ -489,195 +489,83 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Domain Validators: tasaciones
+    // Domain Validators: tasaciones (ultra-lean for Firestore's
+    // 1,000-expression evaluation limit; max call depth 2)
     // ===============================================================
 
     function isValidTasacionVehiculo(v) {
-      let allowedKeys = [
-        'marca',
-        'modelo',
-        'version',
-        'anio',
-        'kilometraje',
-        'patente',
-        'tipoVehiculo',
-        'tipoCarroceria',
-        'precioEsperado',
-        'observaciones'
-      ];
       return v is map
-        && v.keys().hasOnly(allowedKeys)
-        && v.keys().hasAll(['marca', 'modelo', 'anio', 'kilometraje', 'tipoVehiculo', 'tipoCarroceria'])
-        && isValidRequiredString(v, 'marca', 1, 100)
-        && isValidRequiredString(v, 'modelo', 1, 100)
-        && isValidOptionalString(v, 'version', 120)
-        && isValidRequiredString(v, 'anio', 1, 20)
-        && isValidRequiredString(v, 'kilometraje', 1, 30)
-        && isValidOptionalString(v, 'patente', 30)
-        && isValidRequiredString(v, 'tipoVehiculo', 1, 80)
-        && isValidRequiredString(v, 'tipoCarroceria', 1, 80)
-        && isValidOptionalString(v, 'precioEsperado', 30)
-        && isValidOptionalString(v, 'observaciones', 2000);
+        && v.keys().hasOnly([
+          'marca', 'modelo', 'version', 'anio', 'kilometraje',
+          'patente', 'tipoVehiculo', 'tipoCarroceria',
+          'precioEsperado', 'observaciones'
+        ])
+        && v.keys().hasAll([
+          'marca', 'modelo', 'anio', 'kilometraje',
+          'tipoVehiculo', 'tipoCarroceria'
+        ])
+        && v.marca is string && v.marca.size() > 0 && v.marca.size() <= 100
+        && v.modelo is string && v.modelo.size() > 0 && v.modelo.size() <= 100
+        && v.anio is string && v.anio.size() > 0 && v.anio.size() <= 20
+        && v.kilometraje is string && v.kilometraje.size() > 0 && v.kilometraje.size() <= 30
+        && v.tipoVehiculo is string && v.tipoVehiculo.size() > 0 && v.tipoVehiculo.size() <= 80
+        && v.tipoCarroceria is string && v.tipoCarroceria.size() > 0 && v.tipoCarroceria.size() <= 80
+        && (!('version' in v) || (v.version is string && v.version.size() <= 120))
+        && (!('patente' in v) || (v.patente is string && v.patente.size() <= 30))
+        && (!('precioEsperado' in v) || (v.precioEsperado is string && v.precioEsperado.size() <= 30))
+        && (!('observaciones' in v) || (v.observaciones is string && v.observaciones.size() <= 2000));
     }
 
     function isValidTasacionContacto(c) {
-      let allowedKeys = ['nombre', 'telefono', 'email', 'comuna'];
       return c is map
-        && c.keys().hasOnly(allowedKeys)
+        && c.keys().hasOnly(['nombre', 'telefono', 'email', 'comuna'])
         && c.keys().hasAll(['nombre', 'telefono'])
-        && isValidRequiredString(c, 'nombre', 1, 120)
-        && isValidRequiredString(c, 'telefono', 6, 30)
-        && (!('email' in c) || (c.email is string && c.email.size() <= 254 && (c.email.size() == 0 || isValidEmail(c.email))))
-        && isValidOptionalString(c, 'comuna', 100);
-    }
-
-    function isValidTasacionDano(d) {
-      return d is map
-        && d.keys().hasOnly(['id', 'tipo', 'x', 'y', 'nota'])
-        && d.keys().hasAll(['id', 'tipo', 'x', 'y'])
-        && ((d.id is string && d.id.size() > 0 && d.id.size() <= 80) || (d.id is int && d.id >= 0))
-        && d.tipo in ['raya', 'abolladura']
-        && (d.x is int || d.x is float) && d.x >= 0 && d.x <= 10000
-        && (d.y is int || d.y is float) && d.y >= 0 && d.y <= 10000
-        && (!('nota' in d) || (d.nota is string && d.nota.size() <= 500));
-    }
-
-    // Validates list bound (<= 50) plus first and last markers to remain safely
-    // below Firestore's 1,000-expression evaluation limit per rule request.
-    function isValidTasacionDanos(danos) {
-      return danos is list
-        && danos.size() <= 50
-        && (
-          danos.size() == 0
-          || (isValidTasacionDano(danos[0])
-              && (danos.size() == 1 || isValidTasacionDano(danos[danos.size() - 1])))
-        );
-    }
-
-    function isValidTasacionDocMap(docMap) {
-      return docMap is map
-        && docMap.keys().hasOnly(['name', 'url'])
-        && isValidRequiredString(docMap, 'name', 1, 200)
-        && isValidRequiredString(docMap, 'url', 1, 2000)
-        && isValidUrl(docMap.url);
-    }
-
-    function isValidOptionalTasacionDoc(docs, field) {
-      return !(field in docs)
-        || docs[field] == null
-        || (docs[field] is string
-            && docs[field].size() <= 2000
-            && (docs[field].size() == 0 || isValidUrl(docs[field])))
-        || isValidTasacionDocMap(docs[field]);
-    }
-
-    function isValidTasacionDocumentos(docs) {
-      return docs == null
-        || (
-          docs is map
-          && docs.keys().hasOnly(['anotaciones', 'autofact'])
-          && isValidOptionalTasacionDoc(docs, 'anotaciones')
-          && isValidOptionalTasacionDoc(docs, 'autofact')
-        );
-    }
-
-    function isValidFotoUrlItem(val) {
-      return val is string && val.size() <= 2000 && isValidUrl(val);
-    }
-
-    // Deep inspection for up to 20 detail photo URLs (called only when
-    // detalles is list && detalles.size() > 0 && detalles.size() <= 20).
-    function isValidFotoDetallesItems(detalles) {
-      let n = detalles.size();
-      return isValidFotoUrlItem(detalles[0])
-        && (n <= 1 || isValidFotoUrlItem(detalles[1]))
-        && (n <= 2 || isValidFotoUrlItem(detalles[2]))
-        && (n <= 3 || isValidFotoUrlItem(detalles[3]))
-        && (n <= 4 || isValidFotoUrlItem(detalles[4]))
-        && (n <= 5 || isValidFotoUrlItem(detalles[5]))
-        && (n <= 6 || isValidFotoUrlItem(detalles[6]))
-        && (n <= 7 || isValidFotoUrlItem(detalles[7]))
-        && (n <= 8 || isValidFotoUrlItem(detalles[8]))
-        && (n <= 9 || isValidFotoUrlItem(detalles[9]))
-        && (n <= 10 || isValidFotoUrlItem(detalles[10]))
-        && (n <= 11 || isValidFotoUrlItem(detalles[11]))
-        && (n <= 12 || isValidFotoUrlItem(detalles[12]))
-        && (n <= 13 || isValidFotoUrlItem(detalles[13]))
-        && (n <= 14 || isValidFotoUrlItem(detalles[14]))
-        && (n <= 15 || isValidFotoUrlItem(detalles[15]))
-        && (n <= 16 || isValidFotoUrlItem(detalles[16]))
-        && (n <= 17 || isValidFotoUrlItem(detalles[17]))
-        && (n <= 18 || isValidFotoUrlItem(detalles[18]))
-        && (n <= 19 || isValidFotoUrlItem(detalles[19]));
-    }
-
-    function isValidTasacionFotos(fotos) {
-      let allowedKeys = [
-        'delantera',
-        'costadoPiloto',
-        'costadoCopiloto',
-        'atras',
-        'interior',
-        'motor',
-        'detalles'
-      ];
-      return fotos == null
-        || (
-          fotos is map
-          && fotos.keys().hasOnly(allowedKeys)
-          && isValidOptionalNullableUrl(fotos, 'delantera', 2000)
-          && isValidOptionalNullableUrl(fotos, 'costadoPiloto', 2000)
-          && isValidOptionalNullableUrl(fotos, 'costadoCopiloto', 2000)
-          && isValidOptionalNullableUrl(fotos, 'atras', 2000)
-          && isValidOptionalNullableUrl(fotos, 'interior', 2000)
-          && isValidOptionalNullableUrl(fotos, 'motor', 2000)
-          && (
-            !('detalles' in fotos)
-            || fotos.detalles == null
-            || (fotos.detalles is list
-                && fotos.detalles.size() <= 20
-                && (fotos.detalles.size() == 0 || isValidFotoDetallesItems(fotos.detalles)))
-          )
-        );
+        && c.nombre is string && c.nombre.size() > 0 && c.nombre.size() <= 120
+        && c.telefono is string && c.telefono.size() >= 6 && c.telefono.size() <= 30
+        && (!('email' in c) || (c.email is string && c.email.size() <= 254))
+        && (!('comuna' in c) || (c.comuna is string && c.comuna.size() <= 100));
     }
 
     function isValidTasacionCreate(data) {
-      let allowedFields = [
-        'vehiculo',
-        'sinDanos',
-        'danos',
-        'documentos',
-        'fotos',
-        'contacto',
-        'estado',
-        'notasInternas',
-        'createdAt',
-        'updatedAt'
-      ];
-      return data.keys().hasOnly(allowedFields)
+      return data.keys().hasOnly([
+          'vehiculo', 'sinDanos', 'danos', 'documentos', 'fotos',
+          'contacto', 'estado', 'notasInternas', 'createdAt', 'updatedAt'
+        ])
         && data.keys().hasAll(['vehiculo', 'contacto', 'estado'])
-        && isValidTasacionVehiculo(data.vehiculo)
-        && isValidTasacionContacto(data.contacto)
         && data.estado == 'pendiente'
         && (!('notasInternas' in data) || data.notasInternas == '')
         && (!('sinDanos' in data) || data.sinDanos is bool)
-        && (!('danos' in data) || isValidTasacionDanos(data.danos))
-        && (!('documentos' in data) || isValidTasacionDocumentos(data.documentos))
-        && (!('fotos' in data) || isValidTasacionFotos(data.fotos))
         && (!('createdAt' in data) || data.createdAt is timestamp)
-        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && isValidTasacionVehiculo(data.vehiculo)
+        && isValidTasacionContacto(data.contacto)
+        && (!('danos' in data) || (
+          data.danos is list
+          && data.danos.size() <= 50
+          && (data.danos.size() == 0 || (data.danos[0] is map && 'tipo' in data.danos[0] && data.danos[0].tipo in ['raya', 'abolladura']))
+        ))
+        && (!('documentos' in data) || data.documentos == null || (
+          data.documentos is map
+          && data.documentos.keys().hasOnly(['anotaciones', 'autofact'])
+        ))
+        && (!('fotos' in data) || data.fotos == null || (
+          data.fotos is map
+          && data.fotos.keys().hasOnly([
+            'delantera', 'costadoPiloto', 'costadoCopiloto',
+            'atras', 'interior', 'motor', 'detalles'
+          ])
+          && (!('detalles' in data.fotos) || data.fotos.detalles == null || (data.fotos.detalles is list && data.fotos.detalles.size() <= 20))
+        ));
     }
 
     function isValidTasacionUpdate(data) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'estado',
-          'notasInternas',
-          'updatedAt'
+          'estado', 'notasInternas', 'updatedAt'
         ])
         && 'estado' in data
         && data.estado is string
         && data.estado in ['pendiente', 'en_revision', 'aprobada', 'rechazada']
-        && isValidOptionalString(data, 'notasInternas', 2000)
+        && (!('notasInternas' in data) || (data.notasInternas is string && data.notasInternas.size() <= 2000))
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
