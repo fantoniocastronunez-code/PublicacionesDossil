@@ -1,9 +1,20 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import VehicleCard from '../components/VehicleCard';
-import { Plus, Search, RefreshCw, CheckSquare, Trash2, X, ArrowDownUp, MessageCircle, Store, Camera, ShieldAlert } from 'lucide-react';
+import {
+  Search,
+  CheckSquare,
+  Trash2,
+  X,
+  ArrowDownUp,
+  Store,
+  Camera,
+  ShieldAlert,
+  SlidersHorizontal,
+  RotateCcw,
+  Loader2,
+} from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
 import { getFechaMillis } from '../utils/dateUtils';
@@ -12,14 +23,22 @@ import { SUPER_ADMIN_EMAIL } from '../config/permissions';
 export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
   const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, can } = useAuthStore();
+
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
   const canDelete = can('delete');
   const canReporte = can('reporte');
+
   const [searchTerm, setSearchTerm] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [filtroMarca, setFiltroMarca] = useState('');
+  const [filtroAnio, setFiltroAnio] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('');
+  const [filtroPago, setFiltroPago] = useState('todas');
+
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [sortBy, setSortBy] = useState('fecha');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [filtroPago, setFiltroPago] = useState('todas');
 
   const reporteRef = useRef(null);
   const [generandoReporte, setGenerandoReporte] = useState(false);
@@ -28,8 +47,39 @@ export default function Home() {
     fetchVehiculos();
   }, [fetchVehiculos]);
 
+  // Opciones dinámicas de filtros basadas en el stock real
+  const { marcasDisponibles, aniosDisponibles, tiposDisponibles } = useMemo(() => {
+    const marcas = new Set();
+    const anios = new Set();
+    const tipos = new Set();
+
+    vehiculos.forEach((v) => {
+      const marca = v.fichaTecnica?.marca?.trim();
+      const anio = v.fichaTecnica?.anio ? String(v.fichaTecnica.anio).trim() : '';
+      const tipo = v.fichaTecnica?.tipoVehiculo?.trim();
+      if (marca) marcas.add(marca);
+      if (anio) anios.add(anio);
+      if (tipo) tipos.add(tipo);
+    });
+
+    return {
+      marcasDisponibles: Array.from(marcas).sort((a, b) => a.localeCompare(b, 'es')),
+      aniosDisponibles: Array.from(anios).sort((a, b) => Number(b) - Number(a)),
+      tiposDisponibles: Array.from(tipos).sort((a, b) => a.localeCompare(b, 'es')),
+    };
+  }, [vehiculos]);
+
+  const activeFilterCount = [filtroMarca, filtroAnio, filtroTipo].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setFiltroMarca('');
+    setFiltroAnio('');
+    setFiltroTipo('');
+    setSearchTerm('');
+  };
+
   const handleSelect = (id) => {
-    setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
   };
 
   const handleDeleteSelected = async () => {
@@ -47,8 +97,8 @@ export default function Home() {
       customClass: {
         popup: 'rounded-2xl',
         confirmButton: 'rounded-xl px-4 py-2 font-bold',
-        cancelButton: 'rounded-xl px-4 py-2 font-bold'
-      }
+        cancelButton: 'rounded-xl px-4 py-2 font-bold',
+      },
     });
 
     if (result.isConfirmed) {
@@ -61,7 +111,7 @@ export default function Home() {
         icon: 'success',
         timer: 2000,
         showConfirmButton: false,
-        customClass: { popup: 'rounded-2xl' }
+        customClass: { popup: 'rounded-2xl' },
       });
     }
   };
@@ -70,7 +120,7 @@ export default function Home() {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
-    const vehiculosHoy = vehiculos.filter(v => {
+    const vehiculosHoy = vehiculos.filter((v) => {
       const millis = getFechaMillis(v.fechaIngreso);
       if (!millis) return false;
       const fechaVehiculo = new Date(millis);
@@ -94,20 +144,18 @@ export default function Home() {
           transform: 'scale(1)',
           transformOrigin: 'top left',
           margin: '0',
-        }
+        },
       });
 
       if (blob) {
-        await navigator.clipboard.write([
-          new window.ClipboardItem({ 'image/png': blob })
-        ]);
+        await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
         Swal.fire({
           title: '¡Reporte Copiado!',
           text: 'La imagen del reporte diario está en tu portapapeles lista para pegar.',
           icon: 'success',
           timer: 3000,
           showConfirmButton: false,
-          customClass: { popup: 'rounded-2xl' }
+          customClass: { popup: 'rounded-2xl' },
         });
       }
     } catch (err) {
@@ -118,11 +166,10 @@ export default function Home() {
     }
   };
 
-  // Obtener los vehiculos de hoy para renderizarlos en el reporte oculto
   const getVehiculosHoy = () => {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
-    return vehiculos.filter(v => {
+    return vehiculos.filter((v) => {
       const millis = getFechaMillis(v.fechaIngreso);
       if (!millis) return false;
       const fechaVehiculo = new Date(millis);
@@ -149,46 +196,69 @@ export default function Home() {
     );
   };
 
-  const filteredVehiculos = vehiculos.filter(v => {
+  const filteredVehiculos = vehiculos.filter((v) => {
+    const q = searchTerm.trim().toLowerCase();
     const matchesSearch =
-      v.patente.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.fichaTecnica?.marca?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.fichaTecnica?.modelo?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.fichaTecnica?.version?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.comercial?.tituloPublicacion?.toLowerCase().includes(searchTerm.toLowerCase());
+      !q ||
+      (isStaff && (v.patente || '').toLowerCase().includes(q)) ||
+      (v.fichaTecnica?.marca || '').toLowerCase().includes(q) ||
+      (v.fichaTecnica?.modelo || '').toLowerCase().includes(q) ||
+      (v.fichaTecnica?.version || '').toLowerCase().includes(q) ||
+      String(v.fichaTecnica?.anio || '').toLowerCase().includes(q) ||
+      (v.fichaTecnica?.tipoVehiculo || '').toLowerCase().includes(q) ||
+      (v.comercial?.tituloPublicacion || '').toLowerCase().includes(q);
+
+    const matchesMarca =
+      !filtroMarca || (v.fichaTecnica?.marca || '').trim().toLowerCase() === filtroMarca.toLowerCase();
+
+    const matchesAnio =
+      !filtroAnio || String(v.fichaTecnica?.anio || '').trim() === filtroAnio;
+
+    const matchesTipo =
+      !filtroTipo || (v.fichaTecnica?.tipoVehiculo || '').trim().toLowerCase() === filtroTipo.toLowerCase();
 
     const matchesFiltroPago =
+      !isStaff ||
       filtroPago === 'todas' ||
       (filtroPago === 'no-pagadas' && !v.pagoPublicacion) ||
       (filtroPago === 'pagadas' && v.pagoPublicacion);
 
-    return matchesSearch && matchesFiltroPago;
+    return matchesSearch && matchesMarca && matchesAnio && matchesTipo && matchesFiltroPago;
   });
 
   const sortedVehiculos = [...filteredVehiculos].sort((a, b) => {
     let comparison = 0;
     if (sortBy === 'fecha') {
-      const dateA = getFechaMillis(a.fechaIngreso);
-      const dateB = getFechaMillis(b.fechaIngreso);
-      comparison = dateA - dateB;
+      comparison = getFechaMillis(a.fechaIngreso) - getFechaMillis(b.fechaIngreso);
     } else if (sortBy === 'precio') {
-      const priceA = Number(a.comercial?.precio) || 0;
-      const priceB = Number(b.comercial?.precio) || 0;
-      comparison = priceA - priceB;
+      comparison = (Number(a.comercial?.precio) || 0) - (Number(b.comercial?.precio) || 0);
     } else if (sortBy === 'marca') {
-      const marcaA = (a.fichaTecnica?.marca || '').toLowerCase();
-      const marcaB = (b.fichaTecnica?.marca || '').toLowerCase();
-      comparison = marcaA.localeCompare(marcaB);
+      comparison = (a.fichaTecnica?.marca || '')
+        .toLowerCase()
+        .localeCompare((b.fichaTecnica?.marca || '').toLowerCase(), 'es');
+    } else if (sortBy === 'anio') {
+      comparison = (Number(a.fichaTecnica?.anio) || 0) - (Number(b.fichaTecnica?.anio) || 0);
     }
     return sortOrder === 'asc' ? comparison : -comparison;
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 transition-colors">
-      <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">Stock Actualizado</h1>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 transition-colors">
+      {/* Header estilo compra-venta */}
+      <div className="mb-6 sm:mb-8 text-center sm:text-left flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+            {isStaff ? 'Stock Actualizado' : 'Vehículos Disponibles'}
+          </h1>
+          {!isStaff && (
+            <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm sm:text-base">
+              Explora nuestro catálogo y haz clic en cualquier vehículo para ver sus fotos y ficha completa.
+            </p>
+          )}
+        </div>
       </div>
 
+      {/* Aviso para usuarios logueados sin verificar / sin permisos */}
       {authInitialized && user && !isSuperAdmin && (!user.emailVerified || !isAuthorized || !isActive) && (
         <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
@@ -199,7 +269,7 @@ export default function Home() {
               </p>
             ) : !isAuthorized ? (
               <p>
-                Estás viendo el catálogo en modo solo lectura. Tu correo <strong>{user.email}</strong> aún no tiene permisos asignados por el administrador ({SUPER_ADMIN_EMAIL}).
+                Estás viendo el catálogo en modo cliente. Tu correo <strong>{user.email}</strong> aún no tiene permisos asignados por el administrador ({SUPER_ADMIN_EMAIL}).
               </p>
             ) : (
               <p>
@@ -210,44 +280,204 @@ export default function Home() {
         </div>
       )}
 
-      <div className="mb-8">
-        <div className="relative max-w-2xl mx-auto shadow-sm rounded-2xl overflow-hidden focus-within:shadow-md transition-shadow">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <Search className="h-6 w-6 text-gray-400 dark:text-gray-500" />
+      {/* Barra de búsqueda + botón Filtrar */}
+      <div className="mb-6">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1 shadow-sm rounded-2xl overflow-hidden focus-within:shadow-md transition-shadow">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <Search className="h-5 w-5 text-gray-400 dark:text-gray-500" />
+            </div>
+            <input
+              type="text"
+              className="block w-full pl-11 pr-10 py-3.5 text-base border-0 ring-1 ring-inset ring-gray-200 dark:ring-gray-700 focus:ring-2 focus:ring-inset focus:ring-indigo-600 outline-none rounded-2xl bg-white dark:bg-gray-800 dark:text-white transition-colors"
+              placeholder={
+                isStaff
+                  ? 'Buscar por patente, marca, modelo o año...'
+                  : 'Buscar por marca, modelo, año o tipo...'
+              }
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                aria-label="Limpiar búsqueda"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          <input
-            type="text"
-            className="block w-full pl-12 pr-4 py-4 text-lg border-0 ring-1 ring-inset ring-gray-200 dark:ring-gray-700 focus:ring-2 focus:ring-inset focus:ring-indigo-600 outline-none rounded-2xl bg-white dark:bg-gray-800 dark:text-white transition-colors"
-            placeholder="Revisar patente (ej. AB123CD)..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+
+          <button
+            type="button"
+            onClick={() => setShowFilters((prev) => !prev)}
+            className={`inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-bold text-sm sm:text-base transition-all shadow-sm border cursor-pointer shrink-0 ${
+              showFilters || activeFilterCount > 0
+                ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
+            }`}
+            aria-expanded={showFilters}
+          >
+            <SlidersHorizontal className="w-5 h-5" />
+            <span>Filtrar</span>
+            {activeFilterCount > 0 && (
+              <span className="ml-0.5 bg-white text-indigo-700 text-xs font-black w-5 h-5 rounded-full flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
+
+        {/* Panel desplegable de filtros (Marca, Año, Tipo) */}
+        {showFilters && (
+          <div className="mt-3 p-4 sm:p-5 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-all">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label
+                  htmlFor="filtro-marca"
+                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
+                >
+                  Marca
+                </label>
+                <select
+                  id="filtro-marca"
+                  value={filtroMarca}
+                  onChange={(e) => setFiltroMarca(e.target.value)}
+                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
+                >
+                  <option value="">Todas las marcas</option>
+                  {marcasDisponibles.map((marca) => (
+                    <option key={marca} value={marca}>
+                      {marca}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="filtro-anio"
+                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
+                >
+                  Año
+                </label>
+                <select
+                  id="filtro-anio"
+                  value={filtroAnio}
+                  onChange={(e) => setFiltroAnio(e.target.value)}
+                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
+                >
+                  <option value="">Todos los años</option>
+                  {aniosDisponibles.map((anio) => (
+                    <option key={anio} value={anio}>
+                      {anio}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="filtro-tipo"
+                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
+                >
+                  Tipo de vehículo
+                </label>
+                <select
+                  id="filtro-tipo"
+                  value={filtroTipo}
+                  onChange={(e) => setFiltroTipo(e.target.value)}
+                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
+                >
+                  <option value="">Todos los tipos</option>
+                  {tiposDisponibles.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {tipo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {activeFilterCount > 0 && (
+              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex justify-end">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Limpiar filtros
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Chips de filtros activos */}
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            {filtroMarca && (
+              <button
+                type="button"
+                onClick={() => setFiltroMarca('')}
+                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+              >
+                Marca: {filtroMarca} <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {filtroAnio && (
+              <button
+                type="button"
+                onClick={() => setFiltroAnio('')}
+                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+              >
+                Año: {filtroAnio} <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {filtroTipo && (
+              <button
+                type="button"
+                onClick={() => setFiltroTipo('')}
+                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
+              >
+                Tipo: {filtroTipo} <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="mb-8 border-b border-gray-200 dark:border-gray-800 pb-4 flex flex-col sm:flex-row justify-between sm:items-end gap-4 transition-colors">
+      {/* Sub-header con conteo, orden y controles de staff */}
+      <div className="mb-6 border-b border-gray-200 dark:border-gray-800 pb-4 flex flex-col sm:flex-row justify-between sm:items-end gap-4 transition-colors">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {searchTerm ? 'Resultados de búsqueda' : 'Últimos ingresos'}
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
+            {searchTerm || activeFilterCount > 0 ? 'Resultados' : 'Catálogo'}
           </h2>
-          <span className="text-gray-500 dark:text-gray-400 font-medium">{sortedVehiculos.length} vehículos</span>
+          <span className="text-gray-500 dark:text-gray-400 font-medium text-sm">
+            {sortedVehiculos.length} {sortedVehiculos.length === 1 ? 'vehículo' : 'vehículos'}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Filtro de pago SOLO visible para equipo autorizado */}
+          {isStaff && (
+            <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+              <select
+                value={filtroPago}
+                onChange={(e) => setFiltroPago(e.target.value)}
+                className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
+              >
+                <option value="todas" className="text-gray-900">Todas las Pub.</option>
+                <option value="no-pagadas" className="text-gray-900">No Pagadas</option>
+                <option value="pagadas" className="text-gray-900">Pagadas</option>
+              </select>
+            </div>
+          )}
 
           <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-            <select
-              value={filtroPago}
-              onChange={(e) => setFiltroPago(e.target.value)}
-              className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
-            >
-              <option value="todas" className="text-gray-900">Todas las Pub.</option>
-              <option value="no-pagadas" className="text-gray-900">No Pagadas</option>
-              <option value="pagadas" className="text-gray-900">Pagadas</option>
-            </select>
-          </div>
-
-          <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1 sm:mr-2">
             <div className="flex items-center px-2 text-gray-500 dark:text-gray-400">
               <ArrowDownUp className="w-4 h-4 mr-1" />
               <span className="text-sm font-medium hidden sm:inline">Ordenar:</span>
@@ -257,13 +487,14 @@ export default function Home() {
               onChange={(e) => setSortBy(e.target.value)}
               className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1"
             >
-              <option value="fecha" className="text-gray-900">Fecha</option>
+              <option value="fecha" className="text-gray-900">Más recientes</option>
               <option value="precio" className="text-gray-900">Precio</option>
+              <option value="anio" className="text-gray-900">Año</option>
               <option value="marca" className="text-gray-900">Marca</option>
             </select>
             <button
-              onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-              className="px-2 py-1 ml-1 text-xs font-bold bg-white dark:bg-gray-700 rounded shadow-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+              onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+              className="px-2 py-1 ml-1 text-xs font-bold bg-white dark:bg-gray-700 rounded shadow-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer"
               title="Cambiar orden ascendente/descendente"
             >
               {sortOrder === 'asc' ? 'ASC' : 'DESC'}
@@ -276,13 +507,16 @@ export default function Home() {
               <button
                 onClick={handleDeleteSelected}
                 disabled={selectedIds.length === 0 || loading}
-                className="flex items-center gap-1.5 bg-red-100 text-red-600 hover:bg-red-200 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 bg-red-100 text-red-600 hover:bg-red-200 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" /> Eliminar
               </button>
               <button
-                onClick={() => { setIsSelectionMode(false); setSelectedIds([]); }}
-                className="flex items-center gap-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 px-3 py-2 rounded-lg font-bold transition-colors"
+                onClick={() => {
+                  setIsSelectionMode(false);
+                  setSelectedIds([]);
+                }}
+                className="flex items-center gap-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 px-3 py-2 rounded-lg font-bold transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" /> Cancelar
               </button>
@@ -293,7 +527,7 @@ export default function Home() {
                 <button
                   onClick={generarReporteWhatsApp}
                   disabled={generandoReporte}
-                  className="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 cursor-pointer"
                   title="Generar reporte como imagen de los vehículos ingresados hoy"
                 >
                   {generandoReporte ? <Camera className="w-4 h-4 animate-pulse" /> : <Camera className="w-4 h-4" />}
@@ -303,7 +537,7 @@ export default function Home() {
               {canDelete && (
                 <button
                   onClick={() => setIsSelectionMode(true)}
-                  className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-2 rounded-lg font-bold transition-colors"
+                  className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-2 rounded-lg font-bold transition-colors cursor-pointer"
                 >
                   <CheckSquare className="w-4 h-4" /> Seleccionar Varios
                 </button>
@@ -313,33 +547,57 @@ export default function Home() {
         </div>
       </div>
 
-      {sortedVehiculos.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {sortedVehiculos.map(vehiculo => (
+      {/* Grilla de vehículos */}
+      {loading && vehiculos.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-3">
+          <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vehículos...</p>
+        </div>
+      ) : sortedVehiculos.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
+          {sortedVehiculos.map((vehiculo) => (
             <VehicleCard
               key={vehiculo.id}
               vehiculo={vehiculo}
-              selectable={isSelectionMode}
+              selectable={canDelete && isSelectionMode}
               isSelected={selectedIds.includes(vehiculo.id)}
               onSelect={handleSelect}
             />
           ))}
         </div>
       ) : (
-        <div className="text-center py-20 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 transition-colors">
-          <p className="text-gray-500 dark:text-gray-400 text-lg">No se encontraron vehículos que coincidan con la búsqueda.</p>
+        <div className="text-center py-20 bg-white dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 transition-colors px-4">
+          <p className="text-gray-500 dark:text-gray-400 text-lg mb-4">
+            No se encontraron vehículos con los filtros seleccionados.
+          </p>
+          {(searchTerm || activeFilterCount > 0) && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" /> Mostrar todos los vehículos
+            </button>
+          )}
         </div>
       )}
 
       {/* OFF-SCREEN CARD PARA EXPORTACION REPORTE DIARIO */}
       <div className="fixed top-[-9999px] left-[-9999px] opacity-0 pointer-events-none">
-        <div ref={reporteRef} className="w-[600px] rounded-[24px] p-6 flex flex-col justify-center" style={{ backgroundColor: '#111621' }}>
+        <div
+          ref={reporteRef}
+          className="w-[600px] rounded-[24px] p-6 flex flex-col justify-center"
+          style={{ backgroundColor: '#111621' }}
+        >
           <div className="text-center mb-6 mt-2">
-            <h3 className="text-3xl text-[#ffffff] font-black tracking-tight">
-              Reporte Diario
-            </h3>
+            <h3 className="text-3xl text-[#ffffff] font-black tracking-tight">Reporte Diario</h3>
             <p className="text-lg text-[#e0e5eb] mt-2 font-bold capitalize">
-              {new Date().toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {new Date().toLocaleDateString('es-CL', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
             </p>
           </div>
 
@@ -350,8 +608,14 @@ export default function Home() {
               const { webNativa, mercadoLibre, autosUsados, fbMarketplace } = v.publicaciones || {};
 
               return (
-                <div key={v.id} className="border border-[#252b36] p-4 rounded-[16px]" style={{ backgroundColor: '#181c25' }}>
-                  <h4 className="text-lg font-bold text-white mb-3">{index + 1}. {titulo}</h4>
+                <div
+                  key={v.id}
+                  className="border border-[#252b36] p-4 rounded-[16px]"
+                  style={{ backgroundColor: '#181c25' }}
+                >
+                  <h4 className="text-lg font-bold text-white mb-3">
+                    {index + 1}. {titulo}
+                  </h4>
                   <div className="flex flex-wrap gap-2">
                     <PortalPill name="Portal Dossil" active={!!webNativa} />
                     <PortalPill name="Mercado Libre" active={!!mercadoLibre} />

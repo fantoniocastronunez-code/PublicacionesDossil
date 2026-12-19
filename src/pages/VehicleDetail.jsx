@@ -1,29 +1,84 @@
 import { useParams, Link } from 'react-router-dom';
-import { useState, useEffect } from 'react';
-import { ArrowLeft, CarFront, FileText, Calendar, KeyRound, Globe, ExternalLink, Hash, Loader2, Edit, Share2, Gauge } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  ArrowLeft,
+  CarFront,
+  FileText,
+  Calendar,
+  KeyRound,
+  Globe,
+  ExternalLink,
+  Hash,
+  Loader2,
+  Edit,
+  Share2,
+  Gauge,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Maximize2,
+  Layers,
+} from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function VehicleDetail() {
   const { id } = useParams();
-  const { vehiculos, loading } = useVehicleStore();
-  const { can } = useAuthStore();
+  const { vehiculos, loading, fetchVehiculos } = useVehicleStore();
+  const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
+
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
   const canPublish = can('publish');
   const canEdit = can('edit');
-  
-  const vehiculo = vehiculos.find(v => v.id === id);
-  const [imagenSeleccionada, setImagenSeleccionada] = useState(null);
+
+  const vehiculo = vehiculos.find((v) => v.id === id);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  // Si se entra directamente por URL o se recarga la página, cargamos el stock
+  useEffect(() => {
+    if (vehiculos.length === 0) {
+      fetchVehiculos();
+    }
+  }, [vehiculos.length, fetchVehiculos]);
 
   useEffect(() => {
-    if (vehiculo && vehiculo.fotos && vehiculo.fotos.length > 0 && !imagenSeleccionada) {
-      setImagenSeleccionada(vehiculo.fotos[0]);
-    }
-  }, [vehiculo, imagenSeleccionada]);
+    setSelectedIndex(0);
+    setLightboxOpen(false);
+  }, [id]);
 
-  if (loading) {
+  const fotos =
+    vehiculo?.fotos && vehiculo.fotos.length > 0
+      ? vehiculo.fotos
+      : ['https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=1200'];
+
+  const totalFotos = fotos.length;
+  const imagenActual = fotos[Math.min(selectedIndex, totalFotos - 1)];
+
+  const prevFoto = useCallback(() => {
+    setSelectedIndex((prev) => (prev - 1 + totalFotos) % totalFotos);
+  }, [totalFotos]);
+
+  const nextFoto = useCallback(() => {
+    setSelectedIndex((prev) => (prev + 1) % totalFotos);
+  }, [totalFotos]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'ArrowLeft' && totalFotos > 1) prevFoto();
+      if (e.key === 'ArrowRight' && totalFotos > 1) nextFoto();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [lightboxOpen, totalFotos, prevFoto, nextFoto]);
+
+  if (loading && !vehiculo) {
     return (
-      <div className="flex justify-center items-center min-h-[60vh]">
+      <div className="flex flex-col justify-center items-center min-h-[60vh] gap-3">
         <Loader2 className="w-12 h-12 text-indigo-600 animate-spin" />
+        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vehículo...</p>
       </div>
     );
   }
@@ -32,57 +87,160 @@ export default function VehicleDetail() {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Vehículo no encontrado</h2>
-        <p className="text-gray-500 dark:text-gray-400 mb-6">El vehículo que buscas no existe o ha sido eliminado.</p>
-        <Link to="/" className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">Volver al inicio</Link>
+        <p className="text-gray-500 dark:text-gray-400 mb-6">
+          El vehículo que buscas no existe o ha sido eliminado.
+        </p>
+        <Link to="/" className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
+          Volver al catálogo
+        </Link>
       </div>
     );
   }
 
-  const titulo = vehiculo.comercial?.tituloPublicacion || `${vehiculo.fichaTecnica?.marca} ${vehiculo.fichaTecnica?.modelo}`;
-  const precioFormatted = vehiculo.comercial?.precio ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(vehiculo.comercial.precio) : null;
+  const marca = vehiculo.fichaTecnica?.marca || '';
+  const modelo = vehiculo.fichaTecnica?.modelo || '';
+  const titulo =
+    vehiculo.comercial?.tituloPublicacion ||
+    [marca, modelo].filter(Boolean).join(' ') ||
+    'Vehículo';
+  const precioFormatted = vehiculo.comercial?.precio
+    ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(vehiculo.comercial.precio)
+    : null;
+
+  const enlacesActivos = ['webNativa', 'mercadoLibre', 'autosUsados', 'fbMarketplace'].filter((p) =>
+    Boolean(vehiculo.publicaciones?.[p])
+  );
+  const labelsPlataforma = {
+    webNativa: 'Web Dossil',
+    mercadoLibre: 'Mercado Libre',
+    autosUsados: 'AutosUsados.cl',
+    fbMarketplace: 'FB Marketplace',
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 transition-colors">
-      <div className="flex justify-between items-center mb-8">
-        <Link to="/" className="inline-flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors">
-          <ArrowLeft className="w-5 h-5" /> Volver al inventario
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 transition-colors">
+      <div className="flex justify-between items-center mb-6 sm:mb-8 gap-3 flex-wrap">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors font-medium"
+        >
+          <ArrowLeft className="w-5 h-5" /> Volver al catálogo
         </Link>
-        <div className="flex gap-3">
-          {canPublish && (
-            <Link to={`/vehiculo/${id}/publicar`} className="inline-flex items-center gap-2 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 px-4 py-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/50 transition-colors font-medium shadow-sm">
-              <Share2 className="w-4 h-4" /> <span className="hidden sm:inline">Preparar Publicaciones</span>
-            </Link>
-          )}
-          {canEdit && (
-            <Link to={`/editar/${id}`} className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-medium">
-              <Edit className="w-4 h-4" /> Editar
-            </Link>
-          )}
-        </div>
+
+        {(canPublish || canEdit) && (
+          <div className="flex gap-3">
+            {canPublish && (
+              <Link
+                to={`/vehiculo/${id}/publicar`}
+                className="inline-flex items-center gap-2 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 px-4 py-2 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/50 transition-colors font-medium shadow-sm"
+              >
+                <Share2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Preparar Publicaciones</span>
+              </Link>
+            )}
+            {canEdit && (
+              <Link
+                to={`/editar/${id}`}
+                className="inline-flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-2 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors font-medium"
+              >
+                <Edit className="w-4 h-4" /> Editar
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Columna Izquierda: Fotos */}
+        {/* Columna Izquierda: Galería de Fotos */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="aspect-[16/9] rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
-            <img 
-              src={imagenSeleccionada || vehiculo.fotos?.[0] || 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=1200'} 
-              alt="Vehículo principal" 
-              className="w-full h-full object-cover"
+          <div className="relative group aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
+            <img
+              src={imagenActual}
+              alt={`${titulo} - Foto ${selectedIndex + 1}`}
+              onClick={() => setLightboxOpen(true)}
+              className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300"
             />
-          </div>
-          {vehiculo.fotos && vehiculo.fotos.length > 1 && (
-            <div className="grid grid-cols-4 sm:grid-cols-5 gap-4">
-              {vehiculo.fotos.map((foto, idx) => (
-                <div 
-                  key={idx} 
-                  onClick={() => setImagenSeleccionada(foto)}
-                  className={`aspect-[4/3] rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-900 border-2 transition-all cursor-pointer ${imagenSeleccionada === foto ? 'border-indigo-600 ring-2 ring-indigo-600/20 opacity-100' : 'border-transparent hover:border-indigo-400 opacity-80 hover:opacity-100'}`}
+
+            {/* Botón ampliar */}
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className="absolute top-3 right-3 bg-gray-900/70 hover:bg-gray-900/90 text-white p-2 rounded-xl backdrop-blur-sm transition-all opacity-90 hover:opacity-100 cursor-pointer"
+              title="Ver en pantalla completa"
+              aria-label="Ver foto en pantalla completa"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
+
+            {/* Contador de fotos */}
+            {totalFotos > 1 && (
+              <span className="absolute bottom-3 right-3 bg-gray-900/75 text-white text-xs font-bold px-3 py-1 rounded-full backdrop-blur-sm pointer-events-none">
+                {selectedIndex + 1} / {totalFotos}
+              </span>
+            )}
+
+            {/* Flechas navegación */}
+            {totalFotos > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    prevFoto();
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-gray-900/65 hover:bg-gray-900/90 text-white p-2.5 rounded-full backdrop-blur-sm transition-all cursor-pointer opacity-80 group-hover:opacity-100"
+                  aria-label="Foto anterior"
                 >
-                  <img src={foto} alt={`Vista ${idx + 1}`} className="w-full h-full object-cover" />
-                </div>
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    nextFoto();
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-gray-900/65 hover:bg-gray-900/90 text-white p-2.5 rounded-full backdrop-blur-sm transition-all cursor-pointer opacity-80 group-hover:opacity-100"
+                  aria-label="Siguiente foto"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {totalFotos > 1 && (
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5 sm:gap-3">
+              {fotos.map((foto, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setSelectedIndex(idx)}
+                  className={`aspect-[4/3] rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-900 border-2 transition-all cursor-pointer ${
+                    selectedIndex === idx
+                      ? 'border-indigo-600 ring-2 ring-indigo-600/20 opacity-100'
+                      : 'border-transparent hover:border-indigo-400 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={foto}
+                    alt={`Vista ${idx + 1}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                </button>
               ))}
+            </div>
+          )}
+
+          {/* Descripción en columna ancha en desktop */}
+          {vehiculo.comercial?.descripcion && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
+              <h3 className="font-bold text-lg flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-3 mb-4">
+                <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Descripción del vehículo
+              </h3>
+              <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap leading-relaxed text-sm sm:text-base">
+                {vehiculo.comercial.descripcion}
+              </p>
             </div>
           )}
         </div>
@@ -90,23 +248,36 @@ export default function VehicleDetail() {
         {/* Columna Derecha: Información */}
         <div className="space-y-6">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2 leading-tight">
+            {marca && (
+              <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
+                {marca}
+              </p>
+            )}
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white mb-3 leading-tight">
               {titulo}
             </h1>
-            
+
             {precioFormatted && (
-              <div className="flex items-end gap-3 mb-4">
-                <span className="text-4xl font-black text-indigo-600 dark:text-indigo-400">{precioFormatted}</span>
-                {vehiculo.comercial?.masIva && <span className="text-sm font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-full mb-1.5">+ IVA</span>}
+              <div className="flex items-end gap-3 mb-5">
+                <span className="text-3xl sm:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                  {precioFormatted}
+                </span>
+                {vehiculo.comercial?.masIva && (
+                  <span className="text-xs sm:text-sm font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-full mb-1">
+                    + IVA
+                  </span>
+                )}
               </div>
             )}
 
-            <div className="flex items-center gap-3 mb-6 mt-2">
-              <span className="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1 rounded-md font-mono font-bold border border-gray-200 dark:border-gray-600">
-                {vehiculo.patente}
-              </span>
-              <span className="text-gray-500 dark:text-gray-400">Patente registrada</span>
-            </div>
+            {vehiculo.patente && (
+              <div className="flex items-center gap-3 mb-6">
+                <span className="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1 rounded-md font-mono font-bold border border-gray-200 dark:border-gray-600">
+                  {vehiculo.patente}
+                </span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">Patente</span>
+              </div>
+            )}
 
             <div className="space-y-4">
               <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -115,7 +286,7 @@ export default function VehicleDetail() {
 
               <div className="grid grid-cols-2 gap-4 text-sm">
                 {(vehiculo.fichaTecnica?.categoria || vehiculo.fichaTecnica?.tipoVehiculo) && (
-                  <div className="col-span-2 flex flex-wrap gap-2 mb-2">
+                  <div className="col-span-2 flex flex-wrap gap-2 mb-1">
                     {vehiculo.fichaTecnica?.categoria && (
                       <span className="bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-full font-medium border border-indigo-100 dark:border-indigo-800">
                         {vehiculo.fichaTecnica.categoria}
@@ -128,79 +299,194 @@ export default function VehicleDetail() {
                     )}
                   </div>
                 )}
+
                 <div>
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><CarFront className="w-4 h-4"/> Marca</p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">{vehiculo.fichaTecnica?.marca}</p>
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <CarFront className="w-4 h-4" /> Marca
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    {marca || '-'}
+                  </p>
                 </div>
+
+                <div>
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <Layers className="w-4 h-4" /> Modelo
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    {modelo || '-'}
+                  </p>
+                </div>
+
                 {vehiculo.fichaTecnica?.version && (
-                  <div>
-                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><CarFront className="w-4 h-4"/> Versión</p>
-                    <p className="font-semibold text-gray-900 dark:text-gray-100">{vehiculo.fichaTecnica.version}</p>
+                  <div className="col-span-2">
+                    <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                      <CarFront className="w-4 h-4" /> Versión
+                    </p>
+                    <p className="font-semibold text-gray-900 dark:text-gray-100">
+                      {vehiculo.fichaTecnica.version}
+                    </p>
                   </div>
                 )}
+
                 <div>
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><Calendar className="w-4 h-4"/> Año</p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">{vehiculo.fichaTecnica?.anio || '-'}</p>
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <Calendar className="w-4 h-4" /> Año
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    {vehiculo.fichaTecnica?.anio || '-'}
+                  </p>
                 </div>
+
                 <div>
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><Gauge className="w-4 h-4"/> Kilometraje</p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100">{vehiculo.fichaTecnica?.kilometraje ? `${Number(vehiculo.fichaTecnica.kilometraje).toLocaleString('es-CL')} km` : '-'}</p>
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <Gauge className="w-4 h-4" /> Kilometraje
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    {vehiculo.fichaTecnica?.kilometraje
+                      ? `${Number(vehiculo.fichaTecnica.kilometraje).toLocaleString('es-CL')} km`
+                      : '-'}
+                  </p>
                 </div>
-                <div>
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><Hash className="w-4 h-4"/> VIN</p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1">{vehiculo.fichaTecnica?.vin || '-'}</p>
-                </div>
+
                 <div className="col-span-2">
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1"><KeyRound className="w-4 h-4"/> N° Motor</p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1">
-                    {vehiculo.fichaTecnica?.numeroMotor || <span className="text-yellow-600 dark:text-yellow-500">Pendiente</span>}
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <Hash className="w-4 h-4" /> VIN
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
+                    {vehiculo.fichaTecnica?.vin || '-'}
+                  </p>
+                </div>
+
+                <div className="col-span-2">
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <KeyRound className="w-4 h-4" /> N° Motor
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
+                    {vehiculo.fichaTecnica?.numeroMotor ||
+                      (isStaff ? (
+                        <span className="text-yellow-600 dark:text-yellow-500">Pendiente</span>
+                      ) : (
+                        '-'
+                      ))}
                   </p>
                 </div>
               </div>
-            </div>
 
-            {vehiculo.comercial?.descripcion && (
-              <div className="mt-8 space-y-4">
-                <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2">
-                  <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Descripción
-                </h3>
-                <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap leading-relaxed text-sm">
-                  {vehiculo.comercial.descripcion}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
-            <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2 mb-4">
-              <Globe className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> Enlaces de Publicación
-            </h3>
-            <div className="space-y-3">
-              {['webNativa', 'mercadoLibre', 'autosUsados', 'fbMarketplace'].map(plataforma => {
-                const url = vehiculo.publicaciones?.[plataforma];
-                const labels = {
-                  webNativa: 'Web Dossil',
-                  mercadoLibre: 'Mercado Libre',
-                  autosUsados: 'AutosUsados.cl',
-                  fbMarketplace: 'FB Marketplace'
-                };
-                
-                return url ? (
-                  <a key={plataforma} href={url} target="_blank" rel="noreferrer" className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 hover:bg-indigo-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 hover:text-indigo-700 dark:hover:text-white transition-colors group">
-                    <span className="font-medium">{labels[plataforma]}</span>
-                    <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
+              {vehiculo.documento && (
+                <div className="pt-4 border-t border-gray-100 dark:border-gray-700">
+                  <a
+                    href={vehiculo.documento}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-gray-50 dark:bg-gray-900/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 border border-gray-200 dark:border-gray-700 text-indigo-600 dark:text-indigo-400 font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors"
+                  >
+                    <FileText className="w-4 h-4" /> Ver documento adjunto
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
-                ) : (
-                  <div key={plataforma} className="flex items-center justify-between p-3 rounded-lg border border-dashed border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30 text-gray-400 dark:text-gray-500">
-                    <span>{labels[plataforma]}</span>
-                    <span className="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">No pub.</span>
-                  </div>
-                );
-              })}
+                </div>
+              )}
             </div>
           </div>
+
+          {/* Enlaces: para staff muestra todos los portales; para público solo los publicados */}
+          {(isStaff || enlacesActivos.length > 0) && (
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
+              <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2 mb-4">
+                <Globe className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                {isStaff ? 'Enlaces de Publicación' : 'Ver también en'}
+              </h3>
+              <div className="space-y-3">
+                {(isStaff
+                  ? ['webNativa', 'mercadoLibre', 'autosUsados', 'fbMarketplace']
+                  : enlacesActivos
+                ).map((plataforma) => {
+                  const url = vehiculo.publicaciones?.[plataforma];
+                  return url ? (
+                    <a
+                      key={plataforma}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 hover:bg-indigo-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 hover:text-indigo-700 dark:hover:text-white transition-colors group"
+                    >
+                      <span className="font-medium">{labelsPlataforma[plataforma]}</span>
+                      <ExternalLink className="w-4 h-4 text-gray-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
+                    </a>
+                  ) : (
+                    <div
+                      key={plataforma}
+                      className="flex items-center justify-between p-3 rounded-lg border border-dashed border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30 text-gray-400 dark:text-gray-500"
+                    >
+                      <span>{labelsPlataforma[plataforma]}</span>
+                      <span className="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">
+                        No pub.
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Lightbox Pantalla Completa */}
+      {lightboxOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 text-white p-2.5 rounded-full transition-colors cursor-pointer"
+            aria-label="Cerrar vista ampliada"
+          >
+            <X className="w-6 h-6" />
+          </button>
+
+          {totalFotos > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  prevFoto();
+                }}
+                className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/25 text-white p-3 rounded-full transition-colors cursor-pointer"
+                aria-label="Foto anterior"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nextFoto();
+                }}
+                className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/25 text-white p-3 rounded-full transition-colors cursor-pointer"
+                aria-label="Siguiente foto"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </>
+          )}
+
+          <img
+            src={imagenActual}
+            alt={`${titulo} - Foto ${selectedIndex + 1}`}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] object-contain rounded-lg select-none"
+          />
+
+          {totalFotos > 1 && (
+            <span className="absolute bottom-5 left-1/2 -translate-x-1/2 bg-white/15 text-white text-sm font-bold px-4 py-1.5 rounded-full backdrop-blur-sm">
+              {selectedIndex + 1} / {totalFotos}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
