@@ -24,10 +24,14 @@ import {
   UserCheck,
   UserX,
   Info,
+  MessageCircle,
+  Save,
+  ExternalLink,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { db } from '../config/firebase';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
 import {
   SUPER_ADMIN_EMAIL,
   PERMISSION_DEFS,
@@ -51,6 +55,53 @@ const INITIAL_FORM = {
 
 export default function AdminUsers() {
   const { user } = useAuthStore();
+  const {
+    whatsappNumber: savedWaNumber,
+    whatsappMessage: savedWaMessage,
+    saving: savingWa,
+    saveWhatsAppSettings,
+  } = useSettingsStore();
+
+  const [waNumber, setWaNumber] = useState('');
+  const [waMessage, setWaMessage] = useState('Hola, me interesa este vehículo:');
+
+  useEffect(() => {
+    setWaNumber(savedWaNumber || '');
+  }, [savedWaNumber]);
+
+  useEffect(() => {
+    setWaMessage(savedWaMessage || 'Hola, me interesa este vehículo:');
+  }, [savedWaMessage]);
+
+  const handleSaveWhatsApp = async (e) => {
+    e.preventDefault();
+    try {
+      await saveWhatsAppSettings({
+        whatsappNumber: waNumber,
+        whatsappMessage: waMessage,
+        updatedBy: user?.email || SUPER_ADMIN_EMAIL,
+      });
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'WhatsApp guardado correctamente',
+        showConfirmButton: false,
+        timer: 2500,
+      });
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  };
+
+  const previewWaDigits = cleanWhatsAppNumber(waNumber);
+  const previewWaLink =
+    /^\d{8,15}$/.test(previewWaDigits)
+      ? `https://wa.me/${previewWaDigits}?text=${encodeURIComponent(
+          `${(waMessage || 'Hola, me interesa este vehículo:').trim()}\n*Ford Ranger (2025) - $39.980.000*\n${window.location.origin}/vehiculo/ejemplo`
+        )}`
+      : null;
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -340,6 +391,105 @@ export default function AdminUsers() {
           ))}
         </div>
       </div>
+
+      {/* Configuración de WhatsApp de Contacto */}
+      <form
+        onSubmit={handleSaveWhatsApp}
+        className="mb-6 bg-white dark:bg-gray-800 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-5 sm:p-6 shadow-sm"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
+              <MessageCircle className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-gray-900 dark:text-white leading-tight">
+                WhatsApp de Contacto
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+                Al presionar <strong>Contactar</strong> en cualquier vehículo, el cliente irá a este WhatsApp con el link directo de la publicación.
+              </p>
+            </div>
+          </div>
+          {savedWaNumber ? (
+            <span className="self-start sm:self-center text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono">
+              +{savedWaNumber}
+            </span>
+          ) : (
+            <span className="self-start sm:self-center text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              Sin configurar
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="wa-number"
+              className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5"
+            >
+              Número de WhatsApp (con código de país)
+            </label>
+            <input
+              id="wa-number"
+              type="tel"
+              required
+              value={waNumber}
+              onChange={(e) => setWaNumber(e.target.value)}
+              placeholder="Ej: 56963622812"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm font-mono text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+            <p className="text-[11px] text-gray-400 mt-1">
+              Chile: <code>569</code> + 8 dígitos (sin signos, se limpia automáticamente).
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="wa-message"
+              className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5"
+            >
+              Mensaje inicial (opcional)
+            </label>
+            <input
+              id="wa-message"
+              type="text"
+              maxLength={300}
+              value={waMessage}
+              onChange={(e) => setWaMessage(e.target.value)}
+              placeholder="Hola, me interesa este vehículo:"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
+          {previewWaLink ? (
+            <a
+              href={previewWaLink}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Probar enlace de WhatsApp
+            </a>
+          ) : (
+            <span className="text-xs text-gray-400">
+              Ingresa al menos 8 dígitos para probar el enlace.
+            </span>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingWa}
+            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {savingWa ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Guardar WhatsApp
+          </button>
+        </div>
+      </form>
 
       {/* Info notice */}
       <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40 text-blue-800 dark:text-blue-200 text-sm">

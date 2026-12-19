@@ -9,11 +9,15 @@ import {
   CarFront,
   ArrowRight,
   Eye,
+  MessageCircle,
 } from 'lucide-react';
+import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
 
 const AUTO_PLAY_MS = 6000;
 
 export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canEdit = false }) {
+  const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
+  const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(null);
@@ -100,6 +104,7 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
   const precioFormatted = vehiculo.comercial?.precio
     ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(vehiculo.comercial.precio)
     : null;
+  const whatsappUrl = buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMessage });
 
   return (
     <section
@@ -272,10 +277,27 @@ export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canE
                 )}
               </div>
 
-              <span className="inline-flex items-center gap-2 bg-indigo-600 group-hover:bg-indigo-700 text-white font-bold text-sm sm:text-base px-5 py-3 rounded-2xl shadow-md transition-all">
-                Ver publicación
-                <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {whatsappUrl && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base px-4 py-3 rounded-2xl shadow-md transition-all cursor-pointer"
+                    title="Contactar por WhatsApp con el link de este vehículo"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                    Contactar
+                  </button>
+                )}
+                <span className="inline-flex items-center gap-2 bg-indigo-600 group-hover:bg-indigo-700 text-white font-bold text-sm sm:text-base px-5 py-3 rounded-2xl shadow-md transition-all">
+                  Ver publicación
+                  <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                </span>
+              </div>
             </div>
           </div>
         </Link>

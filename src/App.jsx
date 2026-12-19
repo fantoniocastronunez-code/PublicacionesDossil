@@ -10,10 +10,12 @@ import Login from './pages/Login';
 import AdminUsers from './pages/AdminUsers';
 import { useThemeStore } from './store/useThemeStore';
 import { useAuthStore } from './store/useAuthStore';
+import { useSettingsStore } from './store/useSettingsStore';
 
 function App() {
   const { isDarkMode } = useThemeStore();
   const initAuth = useAuthStore((state) => state.initAuth);
+  const initSettings = useSettingsStore((state) => state.initSettings);
 
   useEffect(() => {
     const unsubscribe = initAuth();
@@ -21,6 +23,13 @@ function App() {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [initAuth]);
+
+  useEffect(() => {
+    const unsubscribe = initSettings();
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [initSettings]);
 
   useEffect(() => {
     if (isDarkMode) {

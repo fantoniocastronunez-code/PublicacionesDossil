@@ -19,15 +19,19 @@ import {
   Maximize2,
   Layers,
   Eye,
+  MessageCircle,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
 import ChileanPlate from '../components/ChileanPlate';
 
 export default function VehicleDetail() {
   const { id } = useParams();
   const { vehiculos, loading, fetchVehiculos, registrarVisita } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
+  const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
+  const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
 
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
   const canPublish = can('publish');
@@ -115,6 +119,7 @@ export default function VehicleDetail() {
   const precioFormatted = vehiculo.comercial?.precio
     ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(vehiculo.comercial.precio)
     : null;
+  const whatsappUrl = buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMessage });
 
   const enlacesActivos = ['webNativa', 'mercadoLibre', 'autosUsados', 'fbMarketplace'].filter((p) =>
     Boolean(vehiculo.publicaciones?.[p])
@@ -311,6 +316,18 @@ export default function VehicleDetail() {
                 </span>
               </div>
             </div>
+
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full mb-6 inline-flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
+              >
+                <MessageCircle className="w-5 h-5" />
+                Contactar por WhatsApp
+              </a>
+            )}
 
             <div className="space-y-4">
               <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2">
