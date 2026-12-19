@@ -15,6 +15,7 @@ import { useThemeStore } from '../store/useThemeStore';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { ROLE_META } from '../config/permissions';
+import pkg from '../../package.json';
 
 export default function Navbar() {
   const navigate = useNavigate();
@@ -76,7 +77,7 @@ export default function Navbar() {
             <div className="flex items-center gap-2 truncate">
               <span className="truncate">Dossil Automotriz</span>
               <span className="hidden md:inline text-xs bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-mono font-semibold border border-indigo-200 dark:border-indigo-800">
-                v1.2.4
+                v{pkg.version}
               </span>
             </div>
           </Link>
