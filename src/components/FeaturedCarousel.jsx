@@ -1,0 +1,296 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  Calendar,
+  Gauge,
+  CarFront,
+  ArrowRight,
+  Eye,
+} from 'lucide-react';
+
+const AUTO_PLAY_MS = 6000;
+
+export default function FeaturedCarousel({ vehiculos = [], isStaff = false, canEdit = false }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const touchStartX = useRef(null);
+
+  const count = vehiculos.length;
+  const safeIndex = count > 0 ? activeIndex % count : 0;
+
+  useEffect(() => {
+    if (activeIndex >= count && count > 0) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, count]);
+
+  const goPrev = useCallback(() => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + count) % count);
+  }, [count]);
+
+  const goNext = useCallback(() => {
+    if (count <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % count);
+  }, [count]);
+
+  useEffect(() => {
+    if (count <= 1 || isPaused) return;
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % count);
+    }, AUTO_PLAY_MS);
+    return () => clearInterval(timer);
+  }, [count, isPaused]);
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+    const diff = touchStartX.current - endX;
+    if (Math.abs(diff) > 45) {
+      if (diff > 0) goNext();
+      else goPrev();
+    }
+    touchStartX.current = null;
+  };
+
+  // Si no hay destacados: ocultar al público; mostrar aviso discreto solo al staff que puede editar
+  if (count === 0) {
+    if (!isStaff || !canEdit) return null;
+    return (
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-3">
+          <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
+          <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+            Vehículos Destacados
+          </h2>
+        </div>
+        <div className="rounded-3xl border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/50 dark:bg-amber-950/20 px-6 py-8 text-center">
+          <Star className="w-8 h-8 text-amber-500 mx-auto mb-2" />
+          <p className="text-sm sm:text-base font-semibold text-gray-700 dark:text-gray-200">
+            Aún no hay vehículos destacados en el carrusel
+          </p>
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Haz clic en el botón <span className="font-bold text-amber-600 dark:text-amber-400">★ Destacar</span> de cualquier vehículo del listado para mostrarlo aquí en tamaño grande.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const vehiculo = vehiculos[safeIndex];
+  const imagenPrincipal =
+    vehiculo.fotos?.[0] ||
+    'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=1200';
+  const etiquetas = Array.isArray(vehiculo.etiquetas) ? vehiculo.etiquetas.filter(Boolean) : [];
+  const marca = vehiculo.fichaTecnica?.marca || '';
+  const modelo = vehiculo.fichaTecnica?.modelo || '';
+  const version = vehiculo.fichaTecnica?.version || '';
+  const anio = vehiculo.fichaTecnica?.anio || '';
+  const tipoVehiculo = vehiculo.fichaTecnica?.tipoVehiculo || '';
+  const kilometraje = vehiculo.fichaTecnica?.kilometraje;
+  const visitas = Number(vehiculo.visitas || 0);
+  const marcaModelo = [marca, modelo].filter(Boolean).join(' ') || vehiculo.comercial?.tituloPublicacion || 'Vehículo';
+  const precioFormatted = vehiculo.comercial?.precio
+    ? new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(vehiculo.comercial.precio)
+    : null;
+
+  return (
+    <section
+      className="mb-10"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      aria-label="Vehículos Destacados"
+    >
+      {/* Encabezado de sección */}
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+            <Star className="w-5 h-5 fill-current" />
+          </div>
+          <div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-none">
+              Vehículos Destacados
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+              Selección especial de Dossil Automotriz
+            </p>
+          </div>
+        </div>
+
+        {count > 1 && (
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-bold text-gray-500 dark:text-gray-400 mr-1 hidden sm:inline">
+              {safeIndex + 1} / {count}
+            </span>
+            <button
+              type="button"
+              onClick={goPrev}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              aria-label="Vehículo destacado anterior"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              aria-label="Siguiente vehículo destacado"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Card hero grande del carrusel */}
+      <div className="relative rounded-3xl overflow-hidden bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg hover:shadow-2xl transition-shadow duration-300">
+        <Link
+          key={vehiculo.id}
+          to={`/vehiculo/${vehiculo.id}`}
+          className="group grid grid-cols-1 lg:grid-cols-12"
+        >
+          {/* Imagen grande */}
+          <div className="relative lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[390px] xl:min-h-[420px] overflow-hidden bg-gray-900">
+            <img
+              src={imagenPrincipal}
+              alt={marcaModelo}
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/15 pointer-events-none" />
+
+            {/* Badges sobre la foto */}
+            <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center gap-2 z-10 pointer-events-none">
+              <span className="inline-flex items-center gap-1.5 bg-gray-950/85 backdrop-blur-sm text-amber-400 text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-xl border border-amber-400/40 shadow-lg">
+                <Star className="w-3.5 h-3.5 fill-amber-400" /> Destacado
+              </span>
+              {etiquetas.map((tag) => (
+                <span
+                  key={tag}
+                  className="bg-amber-400/95 text-neutral-950 text-xs font-black uppercase tracking-wide px-3 py-1.5 rounded-xl shadow-md border border-amber-300/60"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            {vehiculo.fotos?.length > 1 && (
+              <span className="absolute bottom-4 left-4 bg-gray-900/75 text-white text-xs font-bold px-3 py-1 rounded-full backdrop-blur-sm pointer-events-none">
+                {vehiculo.fotos.length} fotos
+              </span>
+            )}
+          </div>
+
+          {/* Panel de información grande */}
+          <div className="lg:col-span-5 p-6 sm:p-8 xl:p-10 flex flex-col justify-between bg-gradient-to-br from-white via-white to-indigo-50/40 dark:from-gray-800 dark:via-gray-800 dark:to-gray-900/90">
+            <div>
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <h3 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-gray-900 dark:text-white leading-none group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words">
+                  {marca || marcaModelo}
+                </h3>
+                {anio && (
+                  <span className="shrink-0 inline-flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm font-extrabold px-3 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/60">
+                    <Calendar className="w-4 h-4" />
+                    {anio}
+                  </span>
+                )}
+              </div>
+
+              {marca && modelo && (
+                <p className="text-lg sm:text-xl font-bold text-gray-600 dark:text-gray-300 mt-1">
+                  {modelo}
+                  {version ? <span className="font-medium text-gray-500 dark:text-gray-400"> · {version}</span> : null}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2 mt-5">
+                {tipoVehiculo && (
+                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <CarFront className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                    {tipoVehiculo}
+                  </span>
+                )}
+                {kilometraje ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                    <Gauge className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                    {Number(kilometraje).toLocaleString('es-CL')} km
+                  </span>
+                ) : null}
+                <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-gray-100 dark:bg-gray-700/70 text-gray-600 dark:text-gray-300 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-600/60">
+                  <Eye className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                  {visitas.toLocaleString('es-CL')} {visitas === 1 ? 'visita' : 'visitas'}
+                </span>
+              </div>
+
+              {vehiculo.comercial?.descripcion && (
+                <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400 mt-5 line-clamp-3 leading-relaxed">
+                  {vehiculo.comercial.descripcion}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-8 pt-5 border-t border-gray-200/80 dark:border-gray-700/80 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-0.5">
+                  Precio
+                </p>
+                {precioFormatted ? (
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-3xl sm:text-4xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">
+                      {precioFormatted}
+                    </span>
+                    {vehiculo.comercial?.masIva && (
+                      <span className="text-xs font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-full">
+                        + IVA
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-lg font-bold text-gray-500 dark:text-gray-400">
+                    Consultar precio
+                  </span>
+                )}
+              </div>
+
+              <span className="inline-flex items-center gap-2 bg-indigo-600 group-hover:bg-indigo-700 text-white font-bold text-sm sm:text-base px-5 py-3 rounded-2xl shadow-md transition-all">
+                Ver publicación
+                <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </span>
+            </div>
+          </div>
+        </Link>
+      </div>
+
+      {/* Indicadores / dots del carrusel */}
+      {count > 1 && (
+        <div className="flex items-center justify-center gap-2 mt-4">
+          {vehiculos.map((v, idx) => {
+            const active = idx === safeIndex;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  active
+                    ? 'w-8 bg-indigo-600 dark:bg-indigo-400'
+                    : 'w-2.5 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'
+                }`}
+                aria-label={`Ver destacado ${idx + 1}`}
+                aria-current={active ? 'true' : undefined}
+              />
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

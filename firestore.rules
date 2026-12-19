@@ -36,6 +36,7 @@ service cloud.firestore {
     //   - etiquetas: list (optional, <= 10 items, each string <= 40 chars)
     //   - documento: string | null (optional, <= 2000 chars)
     //   - pagoPublicacion: bool (optional)
+    //   - destacado: bool (optional)
     //   - fechaIngreso: timestamp | string (optional; string <= 64 chars for legacy docs; immutable on update for non-superadmin)
     //   - visitas: int (optional, 0..1000000000; public atomic +1 increment only; immutable on non-superadmin full edits)
     //
@@ -220,6 +221,7 @@ service cloud.firestore {
         'etiquetas',
         'documento',
         'pagoPublicacion',
+        'destacado',
         'fechaIngreso',
         'visitas'
       ];
@@ -320,6 +322,7 @@ service cloud.firestore {
         && (!('etiquetas' in data) || isValidEtiquetasList(data.etiquetas))
         && isValidOptionalNullableString(data, 'documento', 2000)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
+        && (!('destacado' in data) || data.destacado is bool)
         && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso))
         && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
     }

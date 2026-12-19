@@ -212,6 +212,24 @@ export const useVehicleStore = create((set, get) => ({
     }
   },
 
+  toggleDestacado: async (id, isDestacado) => {
+    set({ error: null });
+    try {
+      const vehiculoRef = doc(db, "vehiculos", id);
+      await withTimeout(updateDoc(vehiculoRef, { destacado: Boolean(isDestacado) }));
+
+      set(state => ({
+        vehiculos: state.vehiculos.map(v =>
+          v.id === id ? { ...v, destacado: Boolean(isDestacado) } : v
+        )
+      }));
+    } catch (error) {
+      console.error("Error al actualizar destacado: ", error);
+      set({ error: error.message });
+      throw error;
+    }
+  },
+
   registrarVisita: async (id) => {
     if (!id) return;
     try {

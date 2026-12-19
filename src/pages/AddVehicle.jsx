@@ -31,7 +31,8 @@ export default function AddVehicle() {
     fichaTecnica: { categoria: 'Liviano', tipoVehiculo: 'Auto (Sedán/Hatchback)', marca: '', modelo: '', version: '', anio: '', kilometraje: '', vin: '', numeroMotor: '' },
     comercial: { tituloPublicacion: '', descripcion: '', precio: '', masIva: false },
     publicaciones: { webNativa: '', mercadoLibre: '', autosUsados: '', fbMarketplace: '' },
-    etiquetas: []
+    etiquetas: [],
+    destacado: false
   });
 
   const [imagenes, setImagenes] = useState([]); // { id, url, file }
@@ -69,7 +70,8 @@ export default function AddVehicle() {
             autosUsados: vehiculoExistente.publicaciones?.autosUsados || '',
             fbMarketplace: vehiculoExistente.publicaciones?.fbMarketplace || ''
           },
-          etiquetas: Array.isArray(vehiculoExistente.etiquetas) ? vehiculoExistente.etiquetas : []
+          etiquetas: Array.isArray(vehiculoExistente.etiquetas) ? vehiculoExistente.etiquetas : [],
+          destacado: Boolean(vehiculoExistente.destacado)
         });
 
         if (vehiculoExistente.fotos) {
@@ -551,6 +553,27 @@ export default function AddVehicle() {
                       <div className={`absolute left-1 top-1 bg-white w-6 h-6 rounded-full transition-transform ${formData.comercial.masIva ? 'transform translate-x-6' : ''}`}></div>
                     </div>
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Aplica +IVA</span>
+                  </label>
+                </div>
+                <div className="col-span-1 sm:col-span-2">
+                  <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 cursor-pointer">
+                    <div className="flex items-center gap-3">
+                      <Star className={`w-5 h-5 ${formData.destacado ? 'text-amber-500 fill-amber-500' : 'text-amber-600 dark:text-amber-400'}`} />
+                      <div>
+                        <p className="text-sm font-bold text-gray-900 dark:text-white">Mostrar en Vehículos Destacados</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Aparecerá en el carrusel grande de la parte superior del catálogo.</p>
+                      </div>
+                    </div>
+                    <div className="relative shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.destacado)}
+                        onChange={(e) => setFormData(prev => ({ ...prev, destacado: e.target.checked }))}
+                        className="sr-only"
+                      />
+                      <div className={`block w-14 h-8 rounded-full transition-colors ${formData.destacado ? 'bg-amber-500' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
+                      <div className={`absolute left-1 top-1 bg-white w-6 h-6 rounded-full transition-transform ${formData.destacado ? 'translate-x-6' : ''}`}></div>
+                    </div>
                   </label>
                 </div>
                 <div className="col-span-1 sm:col-span-2">

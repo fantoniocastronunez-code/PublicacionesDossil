@@ -10,19 +10,36 @@ import {
   Eye,
   Gauge,
   CarFront,
+  Star,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import ChileanPlate from './ChileanPlate';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
-  const { togglePagoPublicacion } = useVehicleStore();
+  const { togglePagoPublicacion, toggleDestacado } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
 
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
   const canTogglePago = can('togglePago') || can('edit');
+  const canEdit = can('edit');
   const canPublish = can('publish');
   const [updatingPago, setUpdatingPago] = useState(false);
+  const [updatingDestacado, setUpdatingDestacado] = useState(false);
+
+  const handleToggleDestacado = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!canEdit) return;
+    setUpdatingDestacado(true);
+    try {
+      await toggleDestacado(vehiculo.id, !vehiculo.destacado);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingDestacado(false);
+    }
+  };
 
   const togglePago = async () => {
     if (!canTogglePago) return;
@@ -330,7 +347,23 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
             <span className="text-sm font-semibold text-gray-400">Sin precio</span>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleToggleDestacado}
+                disabled={updatingDestacado}
+                className={`flex items-center justify-center gap-1.5 font-semibold px-3.5 py-2.5 rounded-xl transition-colors border text-sm cursor-pointer disabled:opacity-60 ${
+                  vehiculo.destacado
+                    ? 'bg-amber-400 text-neutral-950 border-amber-400 hover:bg-amber-300 shadow-sm'
+                    : 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                }`}
+                title={vehiculo.destacado ? 'Quitar de Vehículos Destacados' : 'Mostrar en Vehículos Destacados'}
+              >
+                <Star className={`w-4 h-4 ${vehiculo.destacado ? 'fill-neutral-950' : ''}`} />
+                <span className="hidden sm:inline">{vehiculo.destacado ? 'Destacado' : 'Destacar'}</span>
+              </button>
+            )}
             {canPublish && (
               <Link
                 to={`/vehiculo/${vehiculo.id}/publicar`}

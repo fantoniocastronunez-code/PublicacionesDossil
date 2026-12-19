@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import VehicleCard from '../components/VehicleCard';
+import FeaturedCarousel from '../components/FeaturedCarousel';
 import {
   Search,
   CheckSquare,
@@ -27,6 +28,12 @@ export default function Home() {
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
   const canDelete = can('delete');
   const canReporte = can('reporte');
+  const canEdit = can('edit');
+
+  const vehiculosDestacados = useMemo(
+    () => vehiculos.filter((v) => v.destacado === true),
+    [vehiculos]
+  );
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -279,6 +286,13 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* Carrusel de Vehículos Destacados */}
+      <FeaturedCarousel
+        vehiculos={vehiculosDestacados}
+        isStaff={isStaff}
+        canEdit={canEdit}
+      />
 
       {/* Barra de búsqueda + botón Filtrar */}
       <div className="mb-6">
