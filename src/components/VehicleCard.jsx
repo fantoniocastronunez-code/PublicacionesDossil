@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, KeyRound, ExternalLink, Globe, Share2, ArrowRight } from 'lucide-react';
+import { Calendar, KeyRound, ExternalLink, Globe, Share2, ArrowRight, Eye } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import ChileanPlate from './ChileanPlate';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
   const { togglePagoPublicacion } = useVehicleStore();
@@ -187,9 +188,7 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
           >
             {tituloStaff}
           </Link>
-          <span className="shrink-0 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-mono px-2 py-1 rounded-md border border-gray-200 dark:border-gray-600">
-            {vehiculo.patente}
-          </span>
+          <ChileanPlate patente={vehiculo.patente} size="sm" className="shrink-0 mt-0.5" />
         </div>
 
         {vehiculo.fichaTecnica?.tipoVehiculo && (
@@ -211,12 +210,16 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 mt-auto mb-4">
-          <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-            <Calendar className="w-4 h-4" /> {anio}
+        <div className="grid grid-cols-3 gap-2 mt-auto mb-4 text-xs sm:text-sm">
+          <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+            <Calendar className="w-4 h-4 shrink-0" /> {anio}
           </div>
-          <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-            <KeyRound className="w-4 h-4" /> {vehiculo.fichaTecnica?.numeroMotor ? 'Rev. OK' : 'Pend.'}
+          <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+            <KeyRound className="w-4 h-4 shrink-0" /> {vehiculo.fichaTecnica?.numeroMotor ? 'OK' : 'Pend.'}
+          </div>
+          <div className="flex items-center justify-end gap-1 text-gray-500 dark:text-gray-400" title="Visitas">
+            <Eye className="w-4 h-4 shrink-0 text-indigo-500 dark:text-indigo-400" />
+            <span className="font-semibold">{Number(vehiculo.visitas || 0).toLocaleString('es-CL')}</span>
           </div>
         </div>
 

@@ -36,6 +36,7 @@ service cloud.firestore {
     //   - documento: string | null (optional, <= 2000 chars)
     //   - pagoPublicacion: bool (optional)
     //   - fechaIngreso: timestamp | string (optional; string <= 64 chars for legacy docs; immutable on update for non-superadmin)
+    //   - visitas: int (optional, 0..1000000000; public atomic +1 increment only; immutable on non-superadmin full edits)
     //
     // ===============================================================
 
@@ -217,7 +218,8 @@ service cloud.firestore {
         'fotos',
         'documento',
         'pagoPublicacion',
-        'fechaIngreso'
+        'fechaIngreso',
+        'visitas'
       ];
     }
 
@@ -295,7 +297,26 @@ service cloud.firestore {
         && (!('fotos' in data) || isValidFotosList(data.fotos))
         && isValidOptionalNullableString(data, 'documento', 2000)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
-        && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso));
+        && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso))
+        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
+    }
+
+    // Allows anyone (public catalog visitors and signed-in users) to atomically
+    // increment only the 'visitas' counter by exactly +1 within bounds [0, 1000000000].
+    function isValidVisitasIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visitas'])
+        && 'visitas' in request.resource.data
+        && request.resource.data.visitas is int
+        && (
+          (!('visitas' in resource.data) && request.resource.data.visitas == 1)
+          || (
+            'visitas' in resource.data
+            && resource.data.visitas is int
+            && resource.data.visitas >= 0
+            && resource.data.visitas < 1000000000
+            && request.resource.data.visitas == resource.data.visitas + 1
+          )
+        );
     }
 
     // ===============================================================
@@ -338,11 +359,12 @@ service cloud.firestore {
       //   1. Full edit by Super Admin or active user with permissions.edit.
       //   2. Payment flag toggle only by active user with permissions.togglePago.
       //   3. Portal publication links only by active user with permissions.publish.
+      //   4. Public atomic view counter increment (+1 only on 'visitas').
       allow update: if (
         (
           (isSuperAdmin() || hasPermission('edit'))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedVehicleFields())
-          && (isSuperAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['fechaIngreso']))
+          && (isSuperAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['fechaIngreso', 'visitas']))
           && isValidVehiculo(request.resource.data)
         )
         || (
@@ -357,6 +379,7 @@ service cloud.firestore {
           && 'publicaciones' in request.resource.data
           && isValidPublicacionesMap(request.resource.data.publicaciones)
         )
+        || isValidVisitasIncrement()
       );
 
       // Delete: Super Admin or active authorized user with permissions.delete.

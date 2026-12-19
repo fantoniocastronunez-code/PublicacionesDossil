@@ -18,13 +18,15 @@ import {
   X,
   Maximize2,
   Layers,
+  Eye,
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import ChileanPlate from '../components/ChileanPlate';
 
 export default function VehicleDetail() {
   const { id } = useParams();
-  const { vehiculos, loading, fetchVehiculos } = useVehicleStore();
+  const { vehiculos, loading, fetchVehiculos, registrarVisita } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, can } = useAuthStore();
 
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
@@ -41,6 +43,13 @@ export default function VehicleDetail() {
       fetchVehiculos();
     }
   }, [vehiculos.length, fetchVehiculos]);
+
+  // Registrar visita (deduplicada por sesión de pestaña)
+  useEffect(() => {
+    if (vehiculo?.id) {
+      registrarVisita(vehiculo.id);
+    }
+  }, [vehiculo?.id, registrarVisita]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -270,14 +279,24 @@ export default function VehicleDetail() {
               </div>
             )}
 
-            {vehiculo.patente && (
-              <div className="flex items-center gap-3 mb-6">
-                <span className="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-3 py-1 rounded-md font-mono font-bold border border-gray-200 dark:border-gray-600">
-                  {vehiculo.patente}
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
+              {vehiculo.patente && (
+                <div className="flex items-center gap-3">
+                  <ChileanPlate patente={vehiculo.patente} size="md" />
+                </div>
+              )}
+
+              <div
+                className="inline-flex items-center gap-1.5 bg-gray-100 dark:bg-gray-700/70 text-gray-600 dark:text-gray-300 px-3 py-1.5 rounded-full text-xs font-bold border border-gray-200 dark:border-gray-600/70"
+                title="Número de visitas de esta publicación"
+              >
+                <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>
+                  {Number(vehiculo.visitas || 0).toLocaleString('es-CL')}{' '}
+                  {Number(vehiculo.visitas || 0) === 1 ? 'visita' : 'visitas'}
                 </span>
-                <span className="text-sm text-gray-500 dark:text-gray-400">Patente</span>
               </div>
-            )}
+            </div>
 
             <div className="space-y-4">
               <h3 className="font-semibold flex items-center gap-2 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -349,28 +368,29 @@ export default function VehicleDetail() {
                   </p>
                 </div>
 
-                <div className="col-span-2">
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                    <Hash className="w-4 h-4" /> VIN
-                  </p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
-                    {vehiculo.fichaTecnica?.vin || '-'}
-                  </p>
-                </div>
+                {isStaff && (
+                  <>
+                    <div className="col-span-2">
+                      <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                        <Hash className="w-4 h-4" /> VIN
+                      </p>
+                      <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
+                        {vehiculo.fichaTecnica?.vin || '-'}
+                      </p>
+                    </div>
 
-                <div className="col-span-2">
-                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                    <KeyRound className="w-4 h-4" /> N° Motor
-                  </p>
-                  <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
-                    {vehiculo.fichaTecnica?.numeroMotor ||
-                      (isStaff ? (
-                        <span className="text-yellow-600 dark:text-yellow-500">Pendiente</span>
-                      ) : (
-                        '-'
-                      ))}
-                  </p>
-                </div>
+                    <div className="col-span-2">
+                      <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                        <KeyRound className="w-4 h-4" /> N° Motor
+                      </p>
+                      <p className="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs mt-1 break-all">
+                        {vehiculo.fichaTecnica?.numeroMotor || (
+                          <span className="text-yellow-600 dark:text-yellow-500">Pendiente</span>
+                        )}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               {vehiculo.documento && (

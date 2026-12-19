@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { db, storage } from '../config/firebase';
-import { collection, getDocs, addDoc, doc, updateDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, addDoc, doc, updateDoc, serverTimestamp, writeBatch, increment } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getFechaMillis } from '../utils/dateUtils';
@@ -209,6 +209,33 @@ export const useVehicleStore = create((set, get) => ({
       console.error("Error al actualizar estado de pago: ", error);
       set({ error: error.message });
       throw error;
+    }
+  },
+
+  registrarVisita: async (id) => {
+    if (!id) return;
+    try {
+      const storageKey = `dossil_visita_${id}`;
+      if (typeof window !== 'undefined' && window.sessionStorage.getItem(storageKey)) {
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(storageKey, '1');
+      }
+
+      const vehiculoRef = doc(db, "vehiculos", id);
+      await updateDoc(vehiculoRef, { visitas: increment(1) });
+
+      set(state => ({
+        vehiculos: state.vehiculos.map(v =>
+          v.id === id ? { ...v, visitas: (Number(v.visitas) || 0) + 1 } : v
+        )
+      }));
+    } catch (error) {
+      console.warn("No se pudo registrar la visita:", error);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(`dossil_visita_${id}`);
+      }
     }
   }
 }));
