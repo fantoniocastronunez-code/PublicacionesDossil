@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import AssistantWidget from './components/AssistantWidget';
 import Home from './pages/Home';
 import AddVehicle from './pages/AddVehicle';
 import VehicleDetail from './pages/VehicleDetail';
@@ -93,6 +94,7 @@ function App() {
             />
           </Routes>
         </main>
+        <AssistantWidget />
       </div>
     </Router>
   );
