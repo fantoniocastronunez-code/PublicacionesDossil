@@ -39,6 +39,34 @@ service cloud.firestore {
     //   - destacado: bool (optional)
     //   - fechaIngreso: timestamp | string (optional; string <= 64 chars for legacy docs; immutable on update for non-superadmin)
     //   - visitas: int (optional, 0..1000000000; public atomic +1 increment only; immutable on non-superadmin full edits)
+    //   - vendido: bool (optional; staff with edit/publish/togglePago may toggle sold status)
+    //   - fechaVenta: timestamp | string | null (optional; string <= 64 chars for ISO dates like "YYYY-MM-DD")
+    //   - ventaId: string | null (optional, <= 120 chars; reference to ventas/{ventaId})
+    //
+    // Collection: ventas (PRIVATE — contains buyer PII: compradorNombre, compradorRut)
+    // Document ID: auto-generated Firestore ID
+    // Read: Super Admin or active authorized users.
+    // Create: Super Admin or active authorized users with edit, publish, or togglePago.
+    // Update: Super Admin or active authorized users with edit (createdAt immutable).
+    // Delete: Super Admin or active authorized users with delete.
+    // Fields:
+    //   - vehiculoId: string (required, 1..120 chars; "manual" allowed for manual entries)
+    //   - patente: string (optional, <= 30 chars)
+    //   - marca: string (optional, <= 100 chars)
+    //   - modelo: string (optional, <= 120 chars)
+    //   - anio: string (optional, <= 20 chars)
+    //   - tipoVehiculo: string (optional, <= 80 chars)
+    //   - tipoContrato: string (optional, <= 20 chars, enum: "liviano" | "pesado")
+    //   - precio: int | float (required, 0..1000000000000)
+    //   - fechaVenta: string (required, format: "YYYY-MM-DD")
+    //   - mesVenta: string (required, format: "YYYY-MM")
+    //   - formaPago: string (optional, <= 400 chars)
+    //   - compradorNombre: string (optional, <= 160 chars) — PII
+    //   - compradorRut: string (optional, <= 30 chars) — PII
+    //   - notas: string (optional, <= 1000 chars)
+    //   - vendedorEmail: string (optional, <= 254 chars)
+    //   - createdAt: timestamp (optional on create; immutable on update if already present)
+    //   - updatedAt: timestamp (optional)
     //
     // Collection: settings
     // Document ID: "general"
@@ -168,6 +196,16 @@ service cloud.firestore {
       let uData = userDoc();
       return 'active' in uData && uData.active == true
         && 'role' in uData && uData.role == 'admin';
+    }
+
+    // Reads authorized_users/{email} once via `let` to confirm active == true and
+    // at least one sale-registration permission (edit, publish, or togglePago).
+    // Callers MUST verify `hasVerifiedEmail() && exists(userDocPath())` first.
+    function canRegisterSaleDoc() {
+      let uData = userDoc();
+      return hasPermInMap(uData, 'edit')
+        || hasPermInMap(uData, 'publish')
+        || hasPermInMap(uData, 'togglePago');
     }
 
     // ===============================================================
@@ -312,7 +350,10 @@ service cloud.firestore {
         'pagoPublicacion',
         'destacado',
         'fechaIngreso',
-        'visitas'
+        'visitas',
+        'vendido',
+        'fechaVenta',
+        'ventaId'
       ];
     }
 
@@ -429,7 +470,10 @@ service cloud.firestore {
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
         && (!('destacado' in data) || data.destacado is bool)
         && (!('fechaIngreso' in data) || isValidFechaIngreso(data.fechaIngreso))
-        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
+        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000))
+        && (!('vendido' in data) || data.vendido is bool)
+        && (!('fechaVenta' in data) || data.fechaVenta == null || isValidFechaIngreso(data.fechaVenta))
+        && isValidOptionalNullableString(data, 'ventaId', 120);
     }
 
     // Minimal, rock-solid top-level type validation for the verified Super Admin.
@@ -447,7 +491,10 @@ service cloud.firestore {
         && (!('destacado' in data) || data.destacado is bool)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
         && (!('fechaIngreso' in data) || data.fechaIngreso == null || data.fechaIngreso is timestamp || data.fechaIngreso is string)
-        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000));
+        && (!('visitas' in data) || (data.visitas is int && data.visitas >= 0 && data.visitas <= 1000000000))
+        && (!('vendido' in data) || data.vendido is bool)
+        && (!('fechaVenta' in data) || data.fechaVenta == null || data.fechaVenta is timestamp || data.fechaVenta is string)
+        && (!('ventaId' in data) || data.ventaId == null || data.ventaId is string);
     }
 
     // Allows anyone (public catalog visitors and signed-in users) to atomically
@@ -489,6 +536,13 @@ service cloud.firestore {
         && affected.hasOnly(['publicaciones'])
         && 'publicaciones' in request.resource.data
         && isValidPublicacionesMap(request.resource.data.publicaciones)
+      )
+      || (
+        (hasPermInMap(uData, 'edit') || hasPermInMap(uData, 'publish') || hasPermInMap(uData, 'togglePago'))
+        && affected.hasOnly(['vendido', 'fechaVenta', 'ventaId'])
+        && (!('vendido' in request.resource.data) || request.resource.data.vendido is bool)
+        && (!('fechaVenta' in request.resource.data) || request.resource.data.fechaVenta == null || isValidFechaIngreso(request.resource.data.fechaVenta))
+        && isValidOptionalNullableString(request.resource.data, 'ventaId', 120)
       );
     }
 
@@ -627,6 +681,39 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Domain Validators: ventas (ultra-lean for Firestore's
+    // 1,000-expression evaluation limit; single-level check)
+    // ===============================================================
+
+    function isValidVenta(data) {
+      let allowedVentaFields = [
+        'vehiculoId', 'patente', 'marca', 'modelo', 'anio',
+        'tipoVehiculo', 'tipoContrato', 'precio', 'fechaVenta',
+        'mesVenta', 'formaPago', 'compradorNombre', 'compradorRut',
+        'notas', 'vendedorEmail', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedVentaFields)
+        && data.keys().hasAll(['vehiculoId', 'precio', 'fechaVenta', 'mesVenta'])
+        && data.vehiculoId is string && data.vehiculoId.size() > 0 && data.vehiculoId.size() <= 120
+        && (data.precio is int || data.precio is float) && data.precio >= 0 && data.precio <= 1000000000000
+        && data.fechaVenta is string && data.fechaVenta.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.mesVenta is string && data.mesVenta.matches('^\\d{4}-\\d{2}$')
+        && (!('patente' in data) || (data.patente is string && data.patente.size() <= 30))
+        && (!('marca' in data) || (data.marca is string && data.marca.size() <= 100))
+        && (!('modelo' in data) || (data.modelo is string && data.modelo.size() <= 120))
+        && (!('anio' in data) || (data.anio is string && data.anio.size() <= 20))
+        && (!('tipoVehiculo' in data) || (data.tipoVehiculo is string && data.tipoVehiculo.size() <= 80))
+        && (!('tipoContrato' in data) || (data.tipoContrato is string && data.tipoContrato.size() <= 20 && data.tipoContrato in ['liviano', 'pesado']))
+        && (!('formaPago' in data) || (data.formaPago is string && data.formaPago.size() <= 400))
+        && (!('compradorNombre' in data) || (data.compradorNombre is string && data.compradorNombre.size() <= 160))
+        && (!('compradorRut' in data) || (data.compradorRut is string && data.compradorRut.size() <= 30))
+        && (!('notas' in data) || (data.notas is string && data.notas.size() <= 1000))
+        && (!('vendedorEmail' in data) || (data.vendedorEmail is string && data.vendedorEmail.size() <= 254))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
     // Collection: authorized_users/{email}
     // ===============================================================
     match /authorized_users/{email} {
@@ -725,6 +812,29 @@ service cloud.firestore {
       // All submitted vehicle, damage, document, photo, contact, and createdAt fields are immutable.
       allow update: if (isSuperAdmin() || isActiveAuthorizedUser())
         && isValidTasacionUpdate(request.resource.data);
+
+      // Delete: Super Admin or active authorized user with permissions.delete.
+      allow delete: if hasPermission('delete');
+    }
+
+    // ===============================================================
+    // Collection: ventas/{ventaId}
+    // ===============================================================
+    match /ventas/{ventaId} {
+      // Contains buyer PII (compradorNombre, compradorRut): strictly staff-only.
+      allow read: if isSuperAdmin() || isActiveAuthorizedUser();
+
+      // Create: Super Admin or active verified staff with edit/publish/togglePago.
+      allow create: if (
+          isSuperAdmin()
+          || (hasVerifiedEmail() && exists(userDocPath()) && canRegisterSaleDoc())
+        )
+        && isValidVenta(request.resource.data);
+
+      // Update: Super Admin or active verified staff with edit; createdAt immutable.
+      allow update: if (isSuperAdmin() || hasPermission('edit'))
+        && isValidVenta(request.resource.data)
+        && isCreatedAtImmutable();
 
       // Delete: Super Admin or active authorized user with permissions.delete.
       allow delete: if hasPermission('delete');

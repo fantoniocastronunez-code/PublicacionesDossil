@@ -24,11 +24,16 @@ import {
   Package,
   Ruler,
   FileCheck2,
+  BadgeCheck,
+  RotateCcw,
 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSalesStore } from '../store/useSalesStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
 import ChileanPlate from '../components/ChileanPlate';
+import MarkSoldModal from '../components/MarkSoldModal';
 
 export default function VehicleDetail() {
   const { id } = useParams();
@@ -40,10 +45,41 @@ export default function VehicleDetail() {
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)) && !isPublicPreview);
   const canPublish = isStaff && can('publish');
   const canEdit = isStaff && can('edit');
+  const canToggleSold = isStaff && (can('edit') || can('publish') || can('togglePago'));
+  const marcarDisponible = useSalesStore((s) => s.marcarDisponible);
 
   const vehiculo = vehiculos.find((v) => v.id === id);
+  const isSold = vehiculo?.vendido === true;
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [soldModalOpen, setSoldModalOpen] = useState(false);
+
+  const handleRestoreAvailable = async () => {
+    const result = await Swal.fire({
+      title: '¿Marcar como Disponible nuevamente?',
+      text: 'El vehículo volverá a aparecer en el catálogo público.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1b3b8a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, dejar disponible',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await marcarDisponible(vehiculo.id, null);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Vehículo disponible nuevamente',
+        showConfirmButton: false,
+        timer: 2000,
+      });
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  };
 
   // Si se entra directamente por URL o se recarga la página, cargamos el stock
   useEffect(() => {
@@ -147,6 +183,27 @@ export default function VehicleDetail() {
 
         {isStaff && (
           <div className="flex flex-wrap gap-2.5">
+            {canToggleSold && (
+              isSold ? (
+                <button
+                  type="button"
+                  onClick={handleRestoreAvailable}
+                  className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 px-4 py-2 rounded-lg transition-colors font-bold text-sm cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Volver a Disponible</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSoldModalOpen(true)}
+                  className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 px-4 py-2 rounded-lg transition-colors font-bold text-sm cursor-pointer"
+                >
+                  <BadgeCheck className="w-4 h-4" />
+                  <span>Marcar Vendido</span>
+                </button>
+              )
+            )}
             <Link
               to={`/vehiculo/${id}/venta`}
               className="inline-flex items-center gap-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white px-4 py-2 rounded-lg transition-colors font-bold text-sm"
@@ -287,6 +344,13 @@ export default function VehicleDetail() {
         {/* Columna Derecha: Información */}
         <div className="space-y-6">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 transition-colors">
+            {isSold && (
+              <div className="mb-4 inline-flex items-center gap-1.5 bg-[#dc2626] text-white text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded">
+                <BadgeCheck className="w-4 h-4" /> Vehículo Vendido
+                {vehiculo.fechaVenta ? ` · ${vehiculo.fechaVenta}` : ''}
+              </div>
+            )}
+
             {marca && (
               <p className="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#1b3b8a] dark:text-blue-400 mb-0.5">
                 {marca}
@@ -328,7 +392,7 @@ export default function VehicleDetail() {
               </div>
             </div>
 
-            {whatsappUrl && (
+            {whatsappUrl && !isSold && (
               <a
                 href={whatsappUrl}
                 target="_blank"
@@ -611,6 +675,10 @@ export default function VehicleDetail() {
             </span>
           )}
         </div>
+      )}
+
+      {soldModalOpen && (
+        <MarkSoldModal vehiculo={vehiculo} onClose={() => setSoldModalOpen(false)} />
       )}
     </div>
   );

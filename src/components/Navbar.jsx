@@ -14,6 +14,7 @@ import {
   EyeOff,
   ClipboardCheck,
   BadgeDollarSign,
+  TrendingUp,
 } from 'lucide-react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../config/firebase';
@@ -152,6 +153,17 @@ export default function Navbar() {
 
             {isRealStaff && !isPublicPreview && (
               <Link
+                to="/admin/ventas"
+                className="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors font-semibold border border-zinc-200 dark:border-zinc-700"
+                title="Informe de Ventas Mensuales"
+              >
+                <TrendingUp className="w-5 h-5 text-[#dc2626]" />
+                <span className="hidden lg:inline">Ventas</span>
+              </Link>
+            )}
+
+            {isRealStaff && !isPublicPreview && (
+              <Link
                 to="/admin/tasaciones"
                 className="relative flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 px-2.5 sm:px-3 py-2 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors font-semibold border border-emerald-200 dark:border-emerald-800"
                 title="Solicitudes de compra (Compramos tu Vehículo)"
@@ -265,6 +277,19 @@ export default function Navbar() {
                           {isPublicPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           {isPublicPreview ? 'Volver a mi vista' : 'Vista de Público'}
                         </button>
+                      )}
+                      {isRealStaff && (
+                        <Link
+                          to="/admin/ventas"
+                          onClick={() => {
+                            setPublicPreview(false);
+                            setMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-[#dc2626] dark:hover:text-red-400 transition-colors"
+                        >
+                          <TrendingUp className="w-4 h-4" />
+                          Informe de Ventas
+                        </Link>
                       )}
                       {isRealStaff && (
                         <Link

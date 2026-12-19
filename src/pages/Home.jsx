@@ -51,7 +51,7 @@ export default function Home() {
   const canEdit = isStaff && can('edit');
 
   const vehiculosDestacados = useMemo(
-    () => vehiculos.filter((v) => v.destacado === true),
+    () => vehiculos.filter((v) => v.destacado === true && !v.vendido),
     [vehiculos]
   );
 
@@ -61,6 +61,7 @@ export default function Home() {
   const [filtroAnio, setFiltroAnio] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [filtroPago, setFiltroPago] = useState('todas');
+  const [filtroEstadoVenta, setFiltroEstadoVenta] = useState('disponibles'); // 'disponibles' | 'vendidos' | 'todos'
 
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -250,7 +251,14 @@ export default function Home() {
       (filtroPago === 'no-pagadas' && !v.pagoPublicacion) ||
       (filtroPago === 'pagadas' && v.pagoPublicacion);
 
-    return matchesSearch && matchesMarca && matchesAnio && matchesTipo && matchesFiltroPago;
+    const isSold = v.vendido === true;
+    const matchesEstadoVenta = !isStaff
+      ? !isSold
+      : filtroEstadoVenta === 'todos' ||
+        (filtroEstadoVenta === 'disponibles' && !isSold) ||
+        (filtroEstadoVenta === 'vendidos' && isSold);
+
+    return matchesSearch && matchesMarca && matchesAnio && matchesTipo && matchesFiltroPago && matchesEstadoVenta;
   });
 
   const sortedVehiculos = [...filteredVehiculos].sort((a, b) => {
@@ -615,19 +623,32 @@ export default function Home() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Filtro de pago SOLO visible para equipo autorizado */}
+          {/* Filtro de estado de venta y pago SOLO visible para equipo autorizado */}
           {isStaff && (
-            <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-              <select
-                value={filtroPago}
-                onChange={(e) => setFiltroPago(e.target.value)}
-                className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
-              >
-                <option value="todas" className="text-gray-900">Todas las Pub.</option>
-                <option value="no-pagadas" className="text-gray-900">No Pagadas</option>
-                <option value="pagadas" className="text-gray-900">Pagadas</option>
-              </select>
-            </div>
+            <>
+              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                <select
+                  value={filtroEstadoVenta}
+                  onChange={(e) => setFiltroEstadoVenta(e.target.value)}
+                  className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
+                >
+                  <option value="disponibles" className="text-gray-900">Disponibles</option>
+                  <option value="vendidos" className="text-gray-900">Vendidos</option>
+                  <option value="todos" className="text-gray-900">Todos</option>
+                </select>
+              </div>
+              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                <select
+                  value={filtroPago}
+                  onChange={(e) => setFiltroPago(e.target.value)}
+                  className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
+                >
+                  <option value="todas" className="text-gray-900">Todas las Pub.</option>
+                  <option value="no-pagadas" className="text-gray-900">No Pagadas</option>
+                  <option value="pagadas" className="text-gray-900">Pagadas</option>
+                </select>
+              </div>
+            </>
           )}
 
           <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">

@@ -15,11 +15,16 @@ import {
   Snowflake,
   Package,
   FileCheck2,
+  BadgeCheck,
+  RotateCcw,
 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSalesStore } from '../store/useSalesStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
 import ChileanPlate from './ChileanPlate';
+import MarkSoldModal from './MarkSoldModal';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => { } }) {
   const { togglePagoPublicacion, toggleDestacado } = useVehicleStore();
@@ -32,8 +37,41 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
   const canTogglePago = isStaff && (can('togglePago') || can('edit'));
   const canEdit = isStaff && can('edit');
   const canPublish = isStaff && can('publish');
+  const canToggleSold = isStaff && (can('edit') || can('publish') || can('togglePago'));
+  const isSold = vehiculo.vendido === true;
+  const marcarDisponible = useSalesStore((s) => s.marcarDisponible);
   const [updatingPago, setUpdatingPago] = useState(false);
   const [updatingDestacado, setUpdatingDestacado] = useState(false);
+  const [soldModalOpen, setSoldModalOpen] = useState(false);
+
+  const handleRestoreAvailable = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const result = await Swal.fire({
+      title: '¿Marcar como Disponible nuevamente?',
+      text: 'El vehículo volverá a mostrarse en el catálogo público.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1b3b8a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, dejar disponible',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await marcarDisponible(vehiculo.id, null);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Vehículo disponible nuevamente',
+        showConfirmButton: false,
+        timer: 2000,
+      });
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  };
 
   const handleToggleDestacado = async (e) => {
     e.preventDefault();
@@ -332,6 +370,11 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
         )}
 
         <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5 items-end">
+          {isSold && (
+            <span className="bg-[#dc2626] text-white px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide flex items-center gap-1 shadow-sm pointer-events-none">
+              <BadgeCheck className="w-3.5 h-3.5" /> Vendido
+            </span>
+          )}
           {linksActivos > 0 && (
             <div className="bg-indigo-600/90 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm pointer-events-none">
               <Globe className="w-3 h-3" /> {linksActivos} Pub.
@@ -465,6 +508,33 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                 <span className="hidden sm:inline">Publicar</span>
               </Link>
             )}
+            {canToggleSold && (
+              isSold ? (
+                <button
+                  type="button"
+                  onClick={handleRestoreAvailable}
+                  className="flex items-center justify-center gap-1.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold px-3.5 py-2.5 rounded-lg transition-colors border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 text-sm cursor-pointer"
+                  title="Volver a dejar disponible en el catálogo"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span className="hidden sm:inline">Disponible</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSoldModalOpen(true);
+                  }}
+                  className="flex items-center justify-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 font-bold px-3.5 py-2.5 rounded-lg transition-colors text-sm cursor-pointer"
+                  title="Marcar este vehículo como vendido y registrarlo en el informe mensual"
+                >
+                  <BadgeCheck className="w-4 h-4" />
+                  <span className="hidden sm:inline">Vendido</span>
+                </button>
+              )
+            )}
             <Link
               to={`/vehiculo/${vehiculo.id}/venta`}
               className="flex items-center justify-center gap-1.5 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold px-4 py-2.5 rounded-lg transition-colors text-sm"
@@ -482,6 +552,9 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
           </div>
         </div>
       </div>
+      {soldModalOpen && (
+        <MarkSoldModal vehiculo={vehiculo} onClose={() => setSoldModalOpen(false)} />
+      )}
     </div>
   );
 }

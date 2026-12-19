@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
+import { Loader2 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import AssistantWidget from './components/AssistantWidget';
@@ -11,7 +12,8 @@ import Login from './pages/Login';
 import AdminUsers from './pages/AdminUsers';
 import SellVehicle from './pages/SellVehicle';
 import PurchaseRequests from './pages/PurchaseRequests';
-import GenerateSale from './pages/GenerateSale';
+const GenerateSale = lazy(() => import('./pages/GenerateSale'));
+const SalesReport = lazy(() => import('./pages/SalesReport'));
 import { useThemeStore } from './store/useThemeStore';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -81,7 +83,15 @@ function App() {
               path="/vehiculo/:id/venta"
               element={
                 <ProtectedRoute>
-                  <GenerateSale />
+                  <Suspense
+                    fallback={
+                      <div className="flex justify-center py-20">
+                        <Loader2 className="w-8 h-8 text-[#1b3b8a] animate-spin" />
+                      </div>
+                    }
+                  >
+                    <GenerateSale />
+                  </Suspense>
                 </ProtectedRoute>
               }
             />
@@ -98,6 +108,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <PurchaseRequests />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/ventas"
+              element={
+                <ProtectedRoute>
+                  <Suspense
+                    fallback={
+                      <div className="flex justify-center py-20">
+                        <Loader2 className="w-8 h-8 text-[#1b3b8a] animate-spin" />
+                      </div>
+                    }
+                  >
+                    <SalesReport />
+                  </Suspense>
                 </ProtectedRoute>
               }
             />

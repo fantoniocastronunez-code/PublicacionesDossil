@@ -219,7 +219,7 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !['para', 'con', 'que', 'una', 'unos', 'unas', 'por', 'los', 'las', 'del', 'como', 'algo', 'necesito', 'busco', 'quiero', 'llevar', 'cargar', 'vehiculo', 'vehiculos', 'hasta', 'menos', 'mas', 'peso', 'millon', 'millones'].includes(w));
 
-  const scored = vehiculos.map((v) => {
+  const scored = vehiculos.filter((v) => v.vendido !== true).map((v) => {
     const marca = v.fichaTecnica?.marca || '';
     const modelo = v.fichaTecnica?.modelo || '';
     const version = v.fichaTecnica?.version || '';

@@ -16,10 +16,12 @@ import {
   Eye,
   FileText,
   Truck,
+  BadgeCheck,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSalesStore } from '../store/useSalesStore';
 import { useCompanyStore, isCompanyConfigured } from '../store/useCompanyStore';
 import CompanySettingsForm from '../components/CompanySettingsForm';
 import ChileanPlate from '../components/ChileanPlate';
@@ -99,10 +101,12 @@ const ESTADOS_CONSERVACION = ['perfecto', 'muy bueno', 'bueno', 'regular'];
 export default function GenerateSale() {
   const { id } = useParams();
   const { vehiculos, loading: loadingVehicles, fetchVehiculos } = useVehicleStore();
-  const { isSuperAdmin, profile } = useAuthStore();
+  const { isSuperAdmin, profile, user, can } = useAuthStore();
+  const { registrarVentaYMarcarVendido, saving: savingSale } = useSalesStore();
   const { company, loaded: companyLoaded, subscribeCompany } = useCompanyStore();
 
   const canManageCompany = Boolean(isSuperAdmin || profile?.role === 'admin');
+  const canToggleSold = Boolean(isSuperAdmin || can('edit') || can('publish') || can('togglePago'));
   const companyReady = isCompanyConfigured(company);
 
   const [showCompanyEditor, setShowCompanyEditor] = useState(false);
@@ -289,6 +293,53 @@ export default function GenerateSale() {
     setTimeout(() => window.print(), 150);
   };
 
+  const handleRegisterSaleAndDownload = async () => {
+    if (!vehiculo) return;
+    if (vehiculo.vendido === true) {
+      await handleDownloadPdf();
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: '¿Registrar como Vendido y descargar PDF?',
+      text: 'El vehículo pasará a estado VENDIDO y se agregará automáticamente al Informe de Ventas Mensuales.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1b3b8a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, registrar venta y descargar',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!result.isConfirmed) return;
+
+    setGeneratingPdf(true);
+    try {
+      await registrarVentaYMarcarVendido({
+        vehiculo,
+        precio: form.precio || vehiculo.comercial?.precio || 0,
+        fechaVenta: form.fechaContrato || getTodayISO(),
+        tipoContrato: form.tipoContrato,
+        formaPago: form.formaPagoTexto || '',
+        compradorNombre: form.compradorNombre || '',
+        compradorRut: form.compradorRut || '',
+        notas: form.clausula6Texto ? form.clausula6Texto.slice(0, 300) : 'Registrada desde Contrato PDF',
+        vendedorEmail: user?.email || '',
+      });
+      const fileName = generateSaleContractPdf(form, company);
+      Swal.fire({
+        icon: 'success',
+        title: 'Venta registrada y PDF generado',
+        text: `Se descargó ${fileName} y la venta ya aparece en el informe mensual.`,
+        confirmButtonColor: '#1b3b8a',
+      });
+    } catch (err) {
+      console.error('Error al registrar venta:', err);
+      Swal.fire('Error', `No se pudo registrar la venta: ${err.message}`, 'error');
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
+
   if (loadingVehicles && !vehiculo) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
@@ -362,6 +413,11 @@ export default function GenerateSale() {
               Generar Venta — Contrato PDF
             </h1>
             {vehiculo.patente && <ChileanPlate patente={vehiculo.patente} size="sm" />}
+            {vehiculo.vendido === true && (
+              <span className="inline-flex items-center gap-1 bg-[#dc2626] text-white text-xs font-extrabold uppercase px-2.5 py-1 rounded">
+                <BadgeCheck className="w-3.5 h-3.5" /> Vendido
+              </span>
+            )}
           </div>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             {[vehiculo.fichaTecnica?.marca, vehiculo.fichaTecnica?.modelo, vehiculo.fichaTecnica?.anio]
@@ -382,12 +438,23 @@ export default function GenerateSale() {
           <button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={generatingPdf}
-            className="inline-flex items-center gap-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+            disabled={generatingPdf || savingSale}
+            className="inline-flex items-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white px-4 py-2.5 rounded-lg text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
           >
             {generatingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            Descargar Contrato PDF
+            {vehiculo.vendido === true ? 'Descargar Contrato PDF' : 'Solo PDF'}
           </button>
+          {canToggleSold && vehiculo.vendido !== true && (
+            <button
+              type="button"
+              onClick={handleRegisterSaleAndDownload}
+              disabled={generatingPdf || savingSale}
+              className="inline-flex items-center gap-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white px-5 py-2.5 rounded-lg text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {savingSale ? <Loader2 className="w-4 h-4 animate-spin" /> : <BadgeCheck className="w-4 h-4" />}
+              Registrar Vendido y PDF
+            </button>
+          )}
         </div>
       </div>
 
