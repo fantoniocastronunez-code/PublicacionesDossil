@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Eye,
   FileText,
+  Truck,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
@@ -22,7 +23,11 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useCompanyStore, isCompanyConfigured } from '../store/useCompanyStore';
 import CompanySettingsForm from '../components/CompanySettingsForm';
 import ChileanPlate from '../components/ChileanPlate';
-import { buildContractData, generateSaleContractPdf } from '../utils/contractPdf';
+import {
+  buildContractData,
+  detectContractType,
+  generateSaleContractPdf,
+} from '../utils/contractPdf';
 import {
   formatCLPNumber,
   formatRutDisplay,
@@ -104,10 +109,12 @@ export default function GenerateSale() {
   const [activePaymentPreset, setActivePaymentPreset] = useState('efectivo');
   const [mobileTab, setMobileTab] = useState('form'); // 'form' | 'preview'
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [autoDetectedType, setAutoDetectedType] = useState(false);
 
   const vehiculo = useMemo(() => vehiculos.find((v) => v.id === id), [vehiculos, id]);
 
   const [form, setForm] = useState({
+    tipoContrato: 'liviano', // 'liviano' | 'pesado'
     ciudadFirma: '',
     fechaContrato: getTodayISO(),
     // Comprador
@@ -174,6 +181,7 @@ export default function GenerateSale() {
 
     setForm((prev) => ({
       ...prev,
+      tipoContrato: !autoDetectedType ? detectContractType(vehiculo) : prev.tipoContrato,
       tipoVehiculo: prev.tipoVehiculo || ft.tipoVehiculo || '',
       marca: prev.marca || ft.marca || '',
       modelo: prev.modelo || modeloCompleto || ft.modelo || '',
@@ -184,7 +192,10 @@ export default function GenerateSale() {
       precio: prev.precio || rawPrecio,
       pesoBruto: prev.pesoBruto || (ft.capacidadCarga ? String(ft.capacidadCarga).replace(/[^\d.,]/g, '') : ''),
     }));
-  }, [vehiculo]);
+    if (!autoDetectedType) {
+      setAutoDetectedType(true);
+    }
+  }, [vehiculo, autoDetectedType]);
 
   // Pre-rellenar ciudad de firma desde empresa
   useEffect(() => {
@@ -377,6 +388,64 @@ export default function GenerateSale() {
             {generatingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             Descargar Contrato PDF
           </button>
+        </div>
+      </div>
+
+      {/* Selector de Tipo de Contrato: Liviano vs Pesado */}
+      <div className="bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sm:p-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-extrabold text-zinc-900 dark:text-white">
+              Tipo de contrato a generar
+            </p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Se detectó automáticamente según la ficha del vehículo. Puedes cambiarlo si lo necesitas.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full md:w-auto">
+            <button
+              type="button"
+              onClick={() => setForm((prev) => ({ ...prev, tipoContrato: 'liviano' }))}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg border text-left transition-colors cursor-pointer ${
+                form.tipoContrato === 'liviano'
+                  ? 'bg-[#1b3b8a] border-[#1b3b8a] text-white'
+                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              <CarFront className="w-5 h-5 shrink-0" />
+              <div className="leading-tight">
+                <span className="block text-sm font-extrabold">Vehículo Liviano</span>
+                <span
+                  className={`block text-[11px] mt-0.5 ${
+                    form.tipoContrato === 'liviano' ? 'text-blue-100' : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  6 campos básicos (auto, SUV, camioneta)
+                </span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm((prev) => ({ ...prev, tipoContrato: 'pesado' }))}
+              className={`flex items-center gap-3 px-4 py-3 rounded-lg border text-left transition-colors cursor-pointer ${
+                form.tipoContrato === 'pesado'
+                  ? 'bg-[#1b3b8a] border-[#1b3b8a] text-white'
+                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-zinc-400'
+              }`}
+            >
+              <Truck className="w-5 h-5 shrink-0" />
+              <div className="leading-tight">
+                <span className="block text-sm font-extrabold">Vehículo Pesado</span>
+                <span
+                  className={`block text-[11px] mt-0.5 ${
+                    form.tipoContrato === 'pesado' ? 'text-blue-100' : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  11 campos (+ peso, ejes, potencia, tracción, carrocería)
+                </span>
+              </div>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -686,12 +755,23 @@ export default function GenerateSale() {
 
           {/* 3. Datos del Vehículo (pre-llenados desde stock) */}
           <section className={cardClass}>
-            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white mb-1 flex items-center gap-2">
-              <CarFront className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
-              3. Individualización del vehículo
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <h2 className="text-base font-extrabold text-zinc-900 dark:text-white flex items-center gap-2">
+                {form.tipoContrato === 'pesado' ? (
+                  <Truck className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
+                ) : (
+                  <CarFront className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
+                )}
+                3. Individualización del vehículo
+              </h2>
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+                {form.tipoContrato === 'pesado' ? 'Formato Pesado (11 campos)' : 'Formato Liviano (6 campos)'}
+              </span>
+            </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-              Precargados desde el stock. Completa los datos del padrón (color, ejes, potencia, tracción, inscripción).
+              {form.tipoContrato === 'pesado'
+                ? 'Precargados desde el stock. Completa color, peso bruto, ejes, potencia, tracción, carrocería e inscripción.'
+                : 'Precargados desde el stock. Completa color, fecha de inscripción y datos del permiso de circulación.'}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -701,7 +781,7 @@ export default function GenerateSale() {
                   type="text"
                   value={form.tipoVehiculo}
                   onChange={handleChange('tipoVehiculo')}
-                  placeholder="Ej: Camión / Camioneta"
+                  placeholder={form.tipoContrato === 'pesado' ? 'Ej: Camión' : 'Ej: Camioneta / SUV / Automóvil'}
                   className={inputClass}
                 />
               </div>
@@ -760,56 +840,60 @@ export default function GenerateSale() {
                   className={`${inputClass} font-mono`}
                 />
               </div>
-              <div>
-                <label className={labelClass}>Peso bruto vehicular (kg)</label>
-                <input
-                  type="text"
-                  value={form.pesoBruto}
-                  onChange={handleChange('pesoBruto')}
-                  placeholder="Ej: 7.500"
-                  className={`${inputClass} tabular-nums`}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>N° y disposición de ejes</label>
-                <input
-                  type="text"
-                  value={form.ejes}
-                  onChange={handleChange('ejes')}
-                  placeholder="Ej: 2 ejes, 4 ruedas simples / 2 dobles"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Potencia del motor</label>
-                <input
-                  type="text"
-                  value={form.potenciaMotor}
-                  onChange={handleChange('potenciaMotor')}
-                  placeholder="Ej: 155 HP"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Tipo de tracción</label>
-                <input
-                  type="text"
-                  value={form.traccion}
-                  onChange={handleChange('traccion')}
-                  placeholder="Ej: 4x2 / 4x4"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Tipo de carrocería</label>
-                <input
-                  type="text"
-                  value={form.tipoCarroceria}
-                  onChange={handleChange('tipoCarroceria')}
-                  placeholder="Ej: Furgón isotérmico"
-                  className={inputClass}
-                />
-              </div>
+              {form.tipoContrato === 'pesado' && (
+                <>
+                  <div>
+                    <label className={labelClass}>Peso bruto vehicular (kg)</label>
+                    <input
+                      type="text"
+                      value={form.pesoBruto}
+                      onChange={handleChange('pesoBruto')}
+                      placeholder="Ej: 7.500"
+                      className={`${inputClass} tabular-nums`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>N° y disposición de ejes</label>
+                    <input
+                      type="text"
+                      value={form.ejes}
+                      onChange={handleChange('ejes')}
+                      placeholder="Ej: 2 ejes, 4 ruedas simples / 2 dobles"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Potencia del motor</label>
+                    <input
+                      type="text"
+                      value={form.potenciaMotor}
+                      onChange={handleChange('potenciaMotor')}
+                      placeholder="Ej: 155 HP"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tipo de tracción</label>
+                    <input
+                      type="text"
+                      value={form.traccion}
+                      onChange={handleChange('traccion')}
+                      placeholder="Ej: 4x2 / 4x4"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Tipo de carrocería</label>
+                    <input
+                      type="text"
+                      value={form.tipoCarroceria}
+                      onChange={handleChange('tipoCarroceria')}
+                      placeholder="Ej: Furgón isotérmico"
+                      className={inputClass}
+                    />
+                  </div>
+                </>
+              )}
               <div>
                 <label className={labelClass}>Fecha de inscripción RNVM</label>
                 <input
@@ -969,7 +1053,8 @@ export default function GenerateSale() {
           <div className="bg-zinc-200/70 dark:bg-zinc-900 p-3 sm:p-5 rounded-xl border border-zinc-300 dark:border-zinc-800">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                Vista previa del contrato (Carta)
+                Vista previa ·{' '}
+                {contract.tipoContrato === 'pesado' ? 'Vehículo Pesado' : 'Vehículo Liviano'} (Carta)
               </span>
               <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                 Se actualiza en vivo

@@ -8,11 +8,37 @@ function valOrBlank(v, fallback = BLANK) {
   return s || fallback;
 }
 
+export function detectContractType(vehiculo) {
+  const cat = String(vehiculo?.fichaTecnica?.categoria || '').toLowerCase();
+  const tipo = String(vehiculo?.fichaTecnica?.tipoVehiculo || '').toLowerCase();
+  if (cat.includes('pesad')) return 'pesado';
+  if (cat.includes('livian')) return 'liviano';
+  const heavyKeywords = [
+    'camión',
+    'camion',
+    'tracto',
+    'remolque',
+    'semiremolque',
+    'rampla',
+    'batea',
+    'tolva',
+    'bus',
+    'grúa',
+    'grua',
+    'maquinaria',
+    'aljibe',
+  ];
+  if (heavyKeywords.some((kw) => tipo.includes(kw))) return 'pesado';
+  return 'liviano';
+}
+
 /**
  * Construye los segmentos estructurados del contrato de compraventa chileno.
  * Permite compartir el mismo contenido exacto entre la vista previa HTML y el PDF.
+ * Soporta dos formatos: 'liviano' (6 campos del vehículo) y 'pesado' (11 campos).
  */
 export function buildContractData(form, company) {
+  const tipoContrato = form.tipoContrato === 'pesado' ? 'pesado' : 'liviano';
   const ciudad = valOrBlank(form.ciudadFirma || company.ciudadFirma);
   const fechaTexto = form.fechaContrato ? formatFechaLargaES(form.fechaContrato) : BLANK;
 
@@ -64,23 +90,33 @@ export function buildContractData(form, company) {
     ? `${compNombre}, Rol Único Tributario número ${compRut}, con domicilio en ${compDomicilio}, comuna de ${compComuna}, región ${compRegion}, representada legalmente por ${compRepNombre}, mayor de edad, de nacionalidad: ${compRepNacionalidad}, Cédula Nacional de Identidad número ${compRepRut}, del mismo domicilio de su representada`
     : `${compNombre}, mayor de edad, de nacionalidad: ${compNacionalidad}, ${compEstadoCivil}, de profesión u ocupación: ${compProfesion}, Cédula Nacional de Identidad número ${compRut}, con domicilio en ${compDomicilio}, comuna de ${compComuna}, región ${compRegion}`;
 
-  const vehiculoItems = [
+  const vehiculoItemsBase = [
     { label: 'Tipo de vehículo', value: valOrBlank(form.tipoVehiculo) },
     { label: 'Marca', value: valOrBlank(form.marca) },
     { label: 'Modelo', value: valOrBlank(form.modelo) },
     { label: 'Color', value: valOrBlank(form.color) },
     { label: 'Año de Fabricación', value: valOrBlank(form.anio) },
     { label: 'Número de motor', value: valOrBlank(form.numeroMotor) },
-    { label: 'Peso bruto vehicular', value: form.pesoBruto?.trim() ? `${form.pesoBruto.trim()} kilogramos` : `${BLANK} kilogramos` },
+  ];
+
+  const vehiculoItemsPesado = [
+    {
+      label: 'Peso bruto vehicular',
+      value: form.pesoBruto?.trim() ? `${form.pesoBruto.trim()} kilogramos` : `${BLANK} kilogramos`,
+    },
     { label: 'Número y disposición de los ejes', value: valOrBlank(form.ejes) },
     { label: 'Potencia del motor', value: valOrBlank(form.potenciaMotor) },
     { label: 'Tipo de tracción', value: valOrBlank(form.traccion) },
     { label: 'Tipo de carrocería', value: valOrBlank(form.tipoCarroceria) },
   ];
 
+  const vehiculoItems =
+    tipoContrato === 'pesado' ? [...vehiculoItemsBase, ...vehiculoItemsPesado] : vehiculoItemsBase;
+
   const patente = valOrBlank(form.patente ? String(form.patente).toUpperCase() : '');
 
   return {
+    tipoContrato,
     ciudad,
     fechaTexto,
     razonSocial,
@@ -462,7 +498,8 @@ export function generateSaleContractPdf(form, company) {
   const safePatente = String(form.patente || 'vehiculo')
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, '');
-  const fileName = `Contrato_Compraventa_${safePatente || 'vehiculo'}.pdf`;
+  const tipoSuffix = c.tipoContrato === 'pesado' ? 'Pesado' : 'Liviano';
+  const fileName = `Contrato_Compraventa_${tipoSuffix}_${safePatente || 'vehiculo'}.pdf`;
 
   doc.save(fileName);
   return fileName;
