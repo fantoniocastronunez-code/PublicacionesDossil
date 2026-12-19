@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useAssistantStore } from '../store/useAssistantStore';
 import VehicleCard from '../components/VehicleCard';
 import FeaturedCarousel from '../components/FeaturedCarousel';
 import {
@@ -18,6 +19,8 @@ import {
   Loader2,
   BadgeDollarSign,
   ArrowRight,
+  Sparkles,
+  Send,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
@@ -27,6 +30,19 @@ import { SUPER_ADMIN_EMAIL } from '../config/permissions';
 export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
   const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, isPublicPreview, can } = useAuthStore();
+  const askAssistant = useAssistantStore((s) => s.ask);
+  const [aiQuery, setAiQuery] = useState('');
+
+  const handleHeroAsk = (e) => {
+    e.preventDefault();
+    const q = aiQuery.trim();
+    if (!q) {
+      askAssistant('');
+      return;
+    }
+    setAiQuery('');
+    askAssistant(q);
+  };
 
   const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)) && !isPublicPreview);
   const canDelete = isStaff && can('delete');
@@ -254,15 +270,73 @@ export default function Home() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 transition-colors">
+      {/* Asistente IA protagonista — visible apenas se abre la web */}
+      {!isStaff && (
+        <section className="mb-8 rounded-2xl bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 border-t-[4px] border-t-[#1b3b8a] p-5 sm:p-8 shadow-sm">
+          <div className="max-w-3xl mx-auto text-center">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#dc2626] mb-2">
+              <Sparkles className="w-3.5 h-3.5" />
+              Asesor Virtual Dossil Automotriz
+            </span>
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-zinc-900 dark:text-white tracking-tight leading-tight">
+              ¿En qué puedo ayudarte hoy?
+            </h1>
+            <p className="text-sm sm:text-base text-zinc-500 dark:text-zinc-400 mt-2">
+              Dime qué tipo de vehículo, capacidad de carga, equipo de frío o presupuesto buscas y te muestro las mejores opciones de nuestro stock.
+            </p>
+
+            <form
+              onSubmit={handleHeroAsk}
+              className="mt-5 flex flex-col sm:flex-row gap-2.5"
+            >
+              <input
+                type="text"
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+                maxLength={400}
+                placeholder="Ej: Necesito un camión con equipo de frío -18°C o para 5.000 kg..."
+                className="flex-1 rounded-xl bg-zinc-50 dark:bg-[#0f1116] border border-zinc-300 dark:border-zinc-700 px-4 py-3.5 text-sm sm:text-base text-zinc-900 dark:text-white focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none transition-colors"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm sm:text-base px-6 py-3.5 rounded-xl transition-colors cursor-pointer shrink-0"
+              >
+                <Send className="w-4 h-4" />
+                Preguntar a la IA
+              </button>
+            </form>
+
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {[
+                'Camión con equipo de frío -18°C',
+                'Camión para 5.000 kg o pallets',
+                'Camioneta 4x4 para trabajo',
+                'Furgón cerrado para reparto',
+                'Bajo $20 millones',
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => askAssistant(prompt)}
+                  className="text-xs font-semibold bg-zinc-100 dark:bg-zinc-800/80 hover:bg-[#1b3b8a] hover:text-white text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Banner superior sólido con identidad Dossil (Navy + acento Rojo, sin degradados) */}
       {!isStaff && (
         <Link
           to="/compramos-tu-vehiculo"
-          className="mb-6 flex items-center justify-between gap-4 p-4 sm:px-6 sm:py-5 rounded-xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] transition-colors group"
+          className="mb-8 flex items-center justify-between gap-4 p-4 sm:px-6 sm:py-4 rounded-xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] transition-colors group"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-lg bg-[#dc2626] flex items-center justify-center shrink-0">
-              <BadgeDollarSign className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-lg bg-[#dc2626] flex items-center justify-center shrink-0">
+              <BadgeDollarSign className="w-5 h-5 text-white" />
             </div>
             <div className="min-w-0">
               <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-tight">
@@ -273,7 +347,7 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <span className="shrink-0 inline-flex items-center gap-1.5 bg-white text-[#111318] font-bold text-xs sm:text-sm px-4 py-2.5 rounded-lg group-hover:bg-zinc-100 transition-colors">
+          <span className="shrink-0 inline-flex items-center gap-1.5 bg-white text-[#111318] font-bold text-xs sm:text-sm px-4 py-2 rounded-lg group-hover:bg-zinc-100 transition-colors">
             Cotizar <ArrowRight className="w-4 h-4" />
           </span>
         </Link>
@@ -282,11 +356,11 @@ export default function Home() {
       {/* Header estilo compra-venta */}
       <div className="mb-6 sm:mb-8 text-center sm:text-left flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
             {isStaff ? 'Stock Actualizado' : 'Vehículos Disponibles'}
-          </h1>
+          </h2>
           {!isStaff && (
-            <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm sm:text-base">
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 text-sm sm:text-base">
               Explora nuestro catálogo y haz clic en cualquier vehículo para ver sus fotos y ficha completa.
             </p>
           )}

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
+import { useAssistantStore } from '../store/useAssistantStore';
 import { buildPublicVehicleSummary, recommendVehiclesLocally } from '../utils/stockAdvisor';
 
 const QUICK_PROMPTS = [
@@ -27,7 +28,7 @@ const QUICK_PROMPTS = [
 const WELCOME_MSG = {
   id: 'welcome',
   role: 'assistant',
-  text: '¡Hola! Soy el **asistente IA de Dossil Automotriz**. Cuéntame qué necesitas (tipo de vehículo, kilos o pallets de carga, uso o presupuesto) y te sugiero opciones reales de nuestro stock.',
+  text: '**¿En qué puedo ayudarte hoy?** Cuéntame qué tipo de vehículo, capacidad de carga, equipo de frío o presupuesto buscas y te recomiendo opciones reales de nuestro stock.',
   recommendations: [],
 };
 
@@ -51,7 +52,11 @@ export default function AssistantWidget() {
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
   const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
 
-  const [open, setOpen] = useState(false);
+  const open = useAssistantStore((s) => s.isOpen);
+  const setOpen = useAssistantStore((s) => s.setOpen);
+  const pendingPrompt = useAssistantStore((s) => s.pendingPrompt);
+  const clearPendingPrompt = useAssistantStore((s) => s.clearPendingPrompt);
+
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([WELCOME_MSG]);
   const [thinking, setThinking] = useState(false);
@@ -76,6 +81,16 @@ export default function AssistantWidget() {
       setTimeout(() => inputRef.current?.focus(), 120);
     }
   }, [open, messages, thinking]);
+
+  // Ejecutar consulta disparada desde el bloque principal de Home
+  useEffect(() => {
+    if (open && pendingPrompt && !thinking) {
+      const promptToRun = pendingPrompt;
+      clearPendingPrompt();
+      sendMessage(promptToRun);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pendingPrompt, thinking]);
 
   if (isHidden) return null;
 
