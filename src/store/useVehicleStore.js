@@ -5,6 +5,15 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getFechaMillis } from '../utils/dateUtils';
 
+const sanitizeEtiquetas = (tags) => {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .filter((t) => typeof t === 'string')
+    .map((t) => t.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 10);
+};
+
 const withTimeout = (promise, ms = 15000) => {
   return Promise.race([
     promise,
@@ -67,6 +76,8 @@ export const useVehicleStore = create((set, get) => ({
         ...nuevoVehiculo,
         fotos: urlsFotos,
         documento: urlDocumento,
+        etiquetas: sanitizeEtiquetas(nuevoVehiculo.etiquetas),
+        destacado: Boolean(nuevoVehiculo.destacado),
         fechaIngreso: serverTimestamp()
       };
       
@@ -175,7 +186,9 @@ export const useVehicleStore = create((set, get) => ({
       const vehiculoParaActualizar = {
         ...datosActualizados,
         fotos: urlsFotos,
-        documento: urlDocumento
+        documento: urlDocumento,
+        etiquetas: sanitizeEtiquetas(datosActualizados.etiquetas),
+        destacado: Boolean(datosActualizados.destacado),
       };
       
       delete vehiculoParaActualizar.fotos_temporales;

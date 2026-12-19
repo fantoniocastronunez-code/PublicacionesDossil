@@ -85,20 +85,27 @@ service cloud.firestore {
       return get(userDocPath()).data;
     }
 
+    function hasPermInMap(uData, perm) {
+      return 'active' in uData
+        && uData.active == true
+        && 'permissions' in uData
+        && uData.permissions is map
+        && perm in uData.permissions
+        && uData.permissions[perm] == true;
+    }
+
+    // Reads authorized_users/{email} once via `let` inside the function.
+    // Callers MUST verify `hasVerifiedEmail() && exists(userDocPath())` first.
+    function hasActivePermission(perm) {
+      let uData = userDoc();
+      return hasPermInMap(uData, perm);
+    }
+
     // Checks authorized_users/{email} safely: exists() before get(), active == true,
-    // and boolean permissions[perm] == true. Super Admin always passes.
+    // and boolean permissions[perm] == true. Super Admin always passes without reading userDoc().
     function hasPermission(perm) {
       return isSuperAdmin()
-        || (
-          hasVerifiedEmail()
-          && exists(userDocPath())
-          && 'active' in userDoc()
-          && userDoc().active == true
-          && 'permissions' in userDoc()
-          && userDoc().permissions is map
-          && perm in userDoc().permissions
-          && userDoc().permissions[perm] == true
-        );
+        || (hasVerifiedEmail() && exists(userDocPath()) && hasActivePermission(perm));
     }
 
     // ===============================================================
@@ -288,24 +295,26 @@ service cloud.firestore {
         && (fotos.size() == 0 || (fotos[0] is string && fotos[0].size() <= 2000));
     }
 
-    function isValidEtiquetaItem(tags, idx) {
-      return tags.size() <= idx
-        || (tags[idx] is string && tags[idx].size() <= 40);
+    // Deep inspection for up to 10 items in a single helper call (called only
+    // after `tags is list && tags.size() <= 10 && tags.size() > 0`).
+    function isValidEtiquetasItems(tags) {
+      let n = tags.size();
+      return (tags[0] is string && tags[0].size() <= 40)
+        && (n <= 1 || (tags[1] is string && tags[1].size() <= 40))
+        && (n <= 2 || (tags[2] is string && tags[2].size() <= 40))
+        && (n <= 3 || (tags[3] is string && tags[3].size() <= 40))
+        && (n <= 4 || (tags[4] is string && tags[4].size() <= 40))
+        && (n <= 5 || (tags[5] is string && tags[5].size() <= 40))
+        && (n <= 6 || (tags[6] is string && tags[6].size() <= 40))
+        && (n <= 7 || (tags[7] is string && tags[7].size() <= 40))
+        && (n <= 8 || (tags[8] is string && tags[8].size() <= 40))
+        && (n <= 9 || (tags[9] is string && tags[9].size() <= 40));
     }
 
     function isValidEtiquetasList(tags) {
       return tags is list
         && tags.size() <= 10
-        && isValidEtiquetaItem(tags, 0)
-        && isValidEtiquetaItem(tags, 1)
-        && isValidEtiquetaItem(tags, 2)
-        && isValidEtiquetaItem(tags, 3)
-        && isValidEtiquetaItem(tags, 4)
-        && isValidEtiquetaItem(tags, 5)
-        && isValidEtiquetaItem(tags, 6)
-        && isValidEtiquetaItem(tags, 7)
-        && isValidEtiquetaItem(tags, 8)
-        && isValidEtiquetaItem(tags, 9);
+        && (tags.size() == 0 || isValidEtiquetasItems(tags));
     }
 
     function isValidFechaIngreso(val) {
@@ -329,8 +338,8 @@ service cloud.firestore {
 
     // Allows anyone (public catalog visitors and signed-in users) to atomically
     // increment only the 'visitas' counter by exactly +1 within bounds [0, 1000000000].
-    function isValidVisitasIncrement() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visitas'])
+    function isValidVisitasIncrement(affected) {
+      return affected.hasOnly(['visitas'])
         && 'visitas' in request.resource.data
         && request.resource.data.visitas is int
         && (
@@ -342,6 +351,49 @@ service cloud.firestore {
             && resource.data.visitas < 1000000000
             && request.resource.data.visitas == resource.data.visitas + 1
           )
+        );
+    }
+
+    // Evaluates non-superadmin vehicle update permissions reading userDoc() only once.
+    // Callers MUST verify `hasVerifiedEmail() && exists(userDocPath())` first.
+    function isAuthorizedVehicleUpdate(affected) {
+      let uData = userDoc();
+      return (
+        hasPermInMap(uData, 'edit')
+        && affected.hasOnly(allowedVehicleFields())
+        && !affected.hasAny(['fechaIngreso', 'visitas'])
+        && isValidVehiculo(request.resource.data)
+      )
+      || (
+        hasPermInMap(uData, 'togglePago')
+        && affected.hasOnly(['pagoPublicacion'])
+        && 'pagoPublicacion' in request.resource.data
+        && request.resource.data.pagoPublicacion is bool
+      )
+      || (
+        hasPermInMap(uData, 'publish')
+        && affected.hasOnly(['publicaciones'])
+        && 'publicaciones' in request.resource.data
+        && isValidPublicacionesMap(request.resource.data.publicaciones)
+      );
+    }
+
+    // Computes affectedKeys() once and checks:
+    //   1. Public atomic view counter increment (+1 only on 'visitas').
+    //   2. Full edit by Super Admin (zero userDoc reads).
+    //   3. Authorized non-superadmin update (edit, togglePago, or publish; single userDoc read).
+    function isValidVehicleUpdate() {
+      let affected = request.resource.data.diff(resource.data).affectedKeys();
+      return isValidVisitasIncrement(affected)
+        || (
+          isSuperAdmin()
+          && affected.hasOnly(allowedVehicleFields())
+          && isValidVehiculo(request.resource.data)
+        )
+        || (
+          hasVerifiedEmail()
+          && exists(userDocPath())
+          && isAuthorizedVehicleUpdate(affected)
         );
     }
 
@@ -377,39 +429,16 @@ service cloud.firestore {
       allow read: if true;
 
       // Full create: Super Admin or active authorized user with permissions.create.
-      allow create: if (isSuperAdmin() || hasPermission('create'))
+      allow create: if hasPermission('create')
         && request.resource.data.keys().hasOnly(allowedVehicleFields())
         && isValidVehiculo(request.resource.data);
 
-      // Update:
-      //   1. Full edit by Super Admin or active user with permissions.edit.
-      //   2. Payment flag toggle only by active user with permissions.togglePago.
-      //   3. Portal publication links only by active user with permissions.publish.
-      //   4. Public atomic view counter increment (+1 only on 'visitas').
-      allow update: if (
-        (
-          (isSuperAdmin() || hasPermission('edit'))
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedVehicleFields())
-          && (isSuperAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['fechaIngreso', 'visitas']))
-          && isValidVehiculo(request.resource.data)
-        )
-        || (
-          hasPermission('togglePago')
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoPublicacion'])
-          && 'pagoPublicacion' in request.resource.data
-          && request.resource.data.pagoPublicacion is bool
-        )
-        || (
-          hasPermission('publish')
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['publicaciones'])
-          && 'publicaciones' in request.resource.data
-          && isValidPublicacionesMap(request.resource.data.publicaciones)
-        )
-        || isValidVisitasIncrement()
-      );
+      // Update: public atomic 'visitas' +1, Super Admin full edit, or active
+      // authorized user (edit / togglePago / publish) with strict field isolation.
+      allow update: if isValidVehicleUpdate();
 
       // Delete: Super Admin or active authorized user with permissions.delete.
-      allow delete: if isSuperAdmin() || hasPermission('delete');
+      allow delete: if hasPermission('delete');
     }
 
     // ===============================================================
