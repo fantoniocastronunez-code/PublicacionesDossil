@@ -32,7 +32,12 @@ import {
 import Swal from 'sweetalert2';
 import { db } from '../config/firebase';
 import { useAuthStore } from '../store/useAuthStore';
-import { useSettingsStore, cleanWhatsAppNumber, buildGoogleMapsUrl } from '../store/useSettingsStore';
+import {
+  useSettingsStore,
+  cleanWhatsAppNumber,
+  buildGoogleMapsUrl,
+  DEFAULT_FOOTER_DESCRIPTION,
+} from '../store/useSettingsStore';
 import { useCompanyStore } from '../store/useCompanyStore';
 import { useVehicleStore } from '../store/useVehicleStore';
 import CompanySettingsForm from '../components/CompanySettingsForm';
@@ -62,6 +67,7 @@ export default function AdminUsers() {
   const {
     whatsappNumber: savedWaNumber,
     whatsappMessage: savedWaMessage,
+    descripcionEmpresa: savedDescripcionEmpresa,
     direccion: savedDireccion,
     comuna: savedComuna,
     ciudad: savedCiudad,
@@ -114,6 +120,7 @@ export default function AdminUsers() {
 
   const [waNumber, setWaNumber] = useState('');
   const [waMessage, setWaMessage] = useState('Hola, me interesa este vehículo:');
+  const [locDescripcion, setLocDescripcion] = useState(DEFAULT_FOOTER_DESCRIPTION);
   const [locDireccion, setLocDireccion] = useState('');
   const [locComuna, setLocComuna] = useState('');
   const [locCiudad, setLocCiudad] = useState('');
@@ -131,6 +138,7 @@ export default function AdminUsers() {
   }, [savedWaMessage]);
 
   useEffect(() => {
+    setLocDescripcion(savedDescripcionEmpresa ?? DEFAULT_FOOTER_DESCRIPTION);
     setLocDireccion(savedDireccion || '');
     setLocComuna(savedComuna || '');
     setLocCiudad(savedCiudad || '');
@@ -138,7 +146,7 @@ export default function AdminUsers() {
     setLocMapsUrl(savedMapsUrl || '');
     setLocTelefono(savedTelefono || '');
     setLocEmail(savedEmailContacto || '');
-  }, [savedDireccion, savedComuna, savedCiudad, savedHorario, savedMapsUrl, savedTelefono, savedEmailContacto]);
+  }, [savedDescripcionEmpresa, savedDireccion, savedComuna, savedCiudad, savedHorario, savedMapsUrl, savedTelefono, savedEmailContacto]);
 
   const handleSaveWhatsApp = async (e) => {
     e.preventDefault();
@@ -146,6 +154,7 @@ export default function AdminUsers() {
       await saveWhatsAppSettings({
         whatsappNumber: waNumber,
         whatsappMessage: waMessage,
+        descripcionEmpresa: locDescripcion,
         direccion: locDireccion,
         comuna: locComuna,
         ciudad: locCiudad,
@@ -546,6 +555,23 @@ export default function AdminUsers() {
           <div className="md:col-span-2 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1b3b8a] dark:text-blue-400">
             <MapPin className="w-4 h-4 text-[#dc2626]" />
             <span>Datos para llegar (pie de página público)</span>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Texto descriptivo bajo el logo (pie de página)
+            </label>
+            <textarea
+              rows={2}
+              maxLength={400}
+              value={locDescripcion}
+              onChange={(e) => setLocDescripcion(e.target.value)}
+              placeholder={DEFAULT_FOOTER_DESCRIPTION}
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+            <p className="text-[11px] text-gray-400 mt-1 tabular-nums">
+              {locDescripcion.length}/400 caracteres
+            </p>
           </div>
 
           <div className="md:col-span-2">

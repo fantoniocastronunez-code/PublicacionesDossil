@@ -93,6 +93,7 @@ service cloud.firestore {
     //   - googleMapsUrl: string (optional, <= 1000 chars)
     //   - telefonoContacto: string (optional, <= 40 chars)
     //   - emailContacto: string (optional, <= 160 chars)
+    //   - descripcionEmpresa: string (optional, <= 400 chars)
     //   - updatedBy: string (optional, <= 200 chars)
     //   - updatedAt: timestamp (optional)
     //
@@ -619,6 +620,7 @@ service cloud.firestore {
           'whatsappNumber', 'whatsappMessage',
           'direccion', 'comuna', 'ciudad', 'horario',
           'googleMapsUrl', 'telefonoContacto', 'emailContacto',
+          'descripcionEmpresa',
           'updatedBy', 'updatedAt'
         ])
         && data.keys().hasAll(['whatsappNumber'])
@@ -632,6 +634,7 @@ service cloud.firestore {
         && isValidOptionalString(data, 'googleMapsUrl', 1000)
         && isValidOptionalString(data, 'telefonoContacto', 40)
         && isValidOptionalString(data, 'emailContacto', 160)
+        && isValidOptionalString(data, 'descripcionEmpresa', 400)
         && isValidOptionalString(data, 'updatedBy', 200)
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

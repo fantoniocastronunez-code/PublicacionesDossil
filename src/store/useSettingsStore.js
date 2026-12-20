@@ -39,9 +39,13 @@ export function buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMess
   return `https://wa.me/${digits}?text=${encodeURIComponent(fullText)}`;
 }
 
+export const DEFAULT_FOOTER_DESCRIPTION =
+  'Compra y venta de vehículos livianos, comerciales, camiones y equipos de frío. Visítanos o contáctanos directo por WhatsApp.';
+
 export const useSettingsStore = create((set, get) => ({
   whatsappNumber: '',
   whatsappMessage: 'Hola, me interesa este vehículo:',
+  descripcionEmpresa: DEFAULT_FOOTER_DESCRIPTION,
   direccion: '',
   comuna: '',
   ciudad: '',
@@ -69,6 +73,7 @@ export const useSettingsStore = create((set, get) => ({
           set({
             whatsappNumber: cleanWhatsAppNumber(data?.whatsappNumber || ''),
             whatsappMessage: data?.whatsappMessage || 'Hola, me interesa este vehículo:',
+            descripcionEmpresa: data?.descripcionEmpresa ?? DEFAULT_FOOTER_DESCRIPTION,
             direccion: data?.direccion || '',
             comuna: data?.comuna || '',
             ciudad: data?.ciudad || '',
@@ -83,6 +88,7 @@ export const useSettingsStore = create((set, get) => ({
           set({
             whatsappNumber: '',
             whatsappMessage: 'Hola, me interesa este vehículo:',
+            descripcionEmpresa: DEFAULT_FOOTER_DESCRIPTION,
             direccion: '',
             comuna: '',
             ciudad: '',
@@ -112,6 +118,7 @@ export const useSettingsStore = create((set, get) => ({
   saveWhatsAppSettings: async ({
     whatsappNumber,
     whatsappMessage,
+    descripcionEmpresa,
     direccion,
     comuna,
     ciudad,
@@ -129,6 +136,7 @@ export const useSettingsStore = create((set, get) => ({
     const payload = {
       whatsappNumber: digits,
       whatsappMessage: String(whatsappMessage || '').trim().slice(0, 300),
+      descripcionEmpresa: String(descripcionEmpresa ?? get().descripcionEmpresa ?? '').trim().slice(0, 400),
       direccion: String(direccion ?? get().direccion ?? '').trim().slice(0, 200),
       comuna: String(comuna ?? get().comuna ?? '').trim().slice(0, 100),
       ciudad: String(ciudad ?? get().ciudad ?? '').trim().slice(0, 100),
@@ -147,6 +155,7 @@ export const useSettingsStore = create((set, get) => ({
       set({
         whatsappNumber: payload.whatsappNumber,
         whatsappMessage: payload.whatsappMessage,
+        descripcionEmpresa: payload.descripcionEmpresa || DEFAULT_FOOTER_DESCRIPTION,
         direccion: payload.direccion,
         comuna: payload.comuna,
         ciudad: payload.ciudad,

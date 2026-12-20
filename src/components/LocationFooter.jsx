@@ -1,11 +1,17 @@
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, Phone, Mail, MessageCircle, Navigation, Settings } from 'lucide-react';
-import { useSettingsStore, buildGoogleMapsUrl, cleanWhatsAppNumber } from '../store/useSettingsStore';
+import {
+  useSettingsStore,
+  buildGoogleMapsUrl,
+  cleanWhatsAppNumber,
+  DEFAULT_FOOTER_DESCRIPTION,
+} from '../store/useSettingsStore';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function LocationFooter() {
   const {
     whatsappNumber,
+    descripcionEmpresa,
     direccion,
     comuna,
     ciudad,
@@ -47,8 +53,8 @@ export default function LocationFooter() {
               alt="Dossil Automotriz"
               className="h-12 w-auto object-contain"
             />
-            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-sm">
-              Compra y venta de vehículos livianos, comerciales, camiones y equipos de frío. Visítanos o contáctanos directo por WhatsApp.
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-sm whitespace-pre-wrap">
+              {(descripcionEmpresa || '').trim() || DEFAULT_FOOTER_DESCRIPTION}
             </p>
           </div>
 
