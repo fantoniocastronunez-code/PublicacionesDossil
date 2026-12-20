@@ -6,8 +6,6 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   ArrowLeft,
   ArrowRight,
-  Car,
-  Truck,
   CheckCircle2,
   FileText,
   UploadCloud,
@@ -28,6 +26,7 @@ import { db, storage } from '../config/firebase';
 import { MARCAS_MODELOS } from '../data/catalog';
 import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
 import VehicleDamageMap, { VEHICLE_BODY_TYPES } from '../components/VehicleDamageMap';
+import VehicleTypeSilhouette from '../components/VehicleTypeSilhouette';
 
 const FOTO_SLOTS = [
   { key: 'delantera', label: 'Delantera', hint: 'Frente completo del vehículo' },
@@ -455,19 +454,18 @@ export default function SellVehicle() {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
                 {Object.values(VEHICLE_BODY_TYPES).map((t) => {
                   const selected = vehiculo.tipoKey === t.key;
-                  const Icon = t.key === 'camion' || t.key === 'furgon' || t.key === 'camioneta' ? Truck : Car;
                   return (
                     <button
                       key={t.key}
                       type="button"
                       onClick={() => selectTipoVehiculo(t.key)}
-                      className={`p-3 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                      className={`px-3 py-3.5 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-2 ${
                         selected
-                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                          : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-indigo-300'
+                          ? 'border-[#1b3b8a] bg-[#1b3b8a]/8 dark:bg-[#1b3b8a]/25 text-[#1b3b8a] dark:text-blue-200 shadow-xs'
+                          : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-500'
                       }`}
                     >
-                      <Icon className="w-6 h-6" />
+                      <VehicleTypeSilhouette type={t.key} className="w-16 h-8" />
                       <span className="text-xs font-extrabold">{t.label}</span>
                     </button>
                   );
