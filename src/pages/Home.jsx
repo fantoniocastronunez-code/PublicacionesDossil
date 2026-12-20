@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useAssistantStore } from '../store/useAssistantStore';
+import { useCatalogSearchStore } from '../store/useCatalogSearchStore';
 import VehicleCard from '../components/VehicleCard';
 import FeaturedCarousel from '../components/FeaturedCarousel';
 import {
@@ -10,18 +11,15 @@ import {
   CheckSquare,
   Trash2,
   X,
-  ArrowDownUp,
   Store,
   Camera,
   ShieldAlert,
   SlidersHorizontal,
   RotateCcw,
   Loader2,
-  BadgeDollarSign,
-  ArrowRight,
   Sparkles,
-  Send,
-  CheckCircle2,
+  ArrowRight,
+  Snowflake,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
@@ -32,6 +30,7 @@ export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
   const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, isPublicPreview, can } = useAuthStore();
   const askAssistant = useAssistantStore((s) => s.ask);
+  const { searchTerm, setSearchTerm, clearSearch } = useCatalogSearchStore();
   const [aiQuery, setAiQuery] = useState('');
 
   const handleHeroAsk = (e) => {
@@ -55,18 +54,20 @@ export default function Home() {
     [vehiculos]
   );
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
-  const [filtroMarca, setFiltroMarca] = useState('');
-  const [filtroAnio, setFiltroAnio] = useState('');
-  const [filtroTipo, setFiltroTipo] = useState('');
+  // Filtros laterales estilo Marketplace Pro (multi-selección)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [selectedMarcas, setSelectedMarcas] = useState([]);
+  const [selectedAnios, setSelectedAnios] = useState([]);
+  const [selectedTipos, setSelectedTipos] = useState([]);
+  const [onlyEquipoFrio, setOnlyEquipoFrio] = useState(false);
+  const [precioMin, setPrecioMin] = useState('');
+  const [precioMax, setPrecioMax] = useState('');
   const [filtroPago, setFiltroPago] = useState('todas');
-  const [filtroEstadoVenta, setFiltroEstadoVenta] = useState('disponibles'); // 'disponibles' | 'vendidos' | 'todos'
+  const [filtroEstadoVenta, setFiltroEstadoVenta] = useState('disponibles');
 
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [sortBy, setSortBy] = useState('fecha');
-  const [sortOrder, setSortOrder] = useState('desc');
+  const [sortOption, setSortOption] = useState('destacados'); // destacados | recientes | precio_asc | precio_desc | anio_desc
 
   const reporteRef = useRef(null);
   const [generandoReporte, setGenerandoReporte] = useState(false);
@@ -75,35 +76,52 @@ export default function Home() {
     fetchVehiculos();
   }, [fetchVehiculos]);
 
+  const toggleInList = (setter, value) => {
+    setter((prev) => (prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]));
+  };
+
   // Opciones dinámicas de filtros basadas en el stock real
-  const { marcasDisponibles, aniosDisponibles, tiposDisponibles } = useMemo(() => {
+  const { marcasDisponibles, aniosDisponibles, tiposDisponibles, hasColdVehicles } = useMemo(() => {
+    const pool = isStaff ? vehiculos : vehiculos.filter((v) => !v.vendido);
     const marcas = new Set();
     const anios = new Set();
     const tipos = new Set();
+    let cold = false;
 
-    vehiculos.forEach((v) => {
+    pool.forEach((v) => {
       const marca = v.fichaTecnica?.marca?.trim();
       const anio = v.fichaTecnica?.anio ? String(v.fichaTecnica.anio).trim() : '';
       const tipo = v.fichaTecnica?.tipoVehiculo?.trim();
       if (marca) marcas.add(marca);
       if (anio) anios.add(anio);
       if (tipo) tipos.add(tipo);
+      if (v.fichaTecnica?.tieneEquipoFrio) cold = true;
     });
 
     return {
       marcasDisponibles: Array.from(marcas).sort((a, b) => a.localeCompare(b, 'es')),
       aniosDisponibles: Array.from(anios).sort((a, b) => Number(b) - Number(a)),
       tiposDisponibles: Array.from(tipos).sort((a, b) => a.localeCompare(b, 'es')),
+      hasColdVehicles: cold,
     };
-  }, [vehiculos]);
+  }, [vehiculos, isStaff]);
 
-  const activeFilterCount = [filtroMarca, filtroAnio, filtroTipo].filter(Boolean).length;
+  const activeFilterCount =
+    selectedMarcas.length +
+    selectedAnios.length +
+    selectedTipos.length +
+    (onlyEquipoFrio ? 1 : 0) +
+    (precioMin ? 1 : 0) +
+    (precioMax ? 1 : 0);
 
   const clearFilters = () => {
-    setFiltroMarca('');
-    setFiltroAnio('');
-    setFiltroTipo('');
-    setSearchTerm('');
+    setSelectedMarcas([]);
+    setSelectedAnios([]);
+    setSelectedTipos([]);
+    setOnlyEquipoFrio(false);
+    setPrecioMin('');
+    setPrecioMax('');
+    clearSearch();
   };
 
   const handleSelect = (id) => {
@@ -118,15 +136,10 @@ export default function Home() {
       text: `Estás a punto de eliminar ${selectedIds.length} vehículos. Esta acción no se puede deshacer.`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonColor: '#ef4444',
+      confirmButtonColor: '#dc2626',
       cancelButtonColor: '#6b7280',
       confirmButtonText: 'Sí, eliminar',
       cancelButtonText: 'Cancelar',
-      customClass: {
-        popup: 'rounded-2xl',
-        confirmButton: 'rounded-xl px-4 py-2 font-bold',
-        cancelButton: 'rounded-xl px-4 py-2 font-bold',
-      },
     });
 
     if (result.isConfirmed) {
@@ -134,12 +147,11 @@ export default function Home() {
       setSelectedIds([]);
       setIsSelectionMode(false);
       Swal.fire({
-        title: 'Eliminados!',
+        title: 'Eliminados',
         text: 'Los vehículos han sido eliminados del inventario.',
         icon: 'success',
         timer: 2000,
         showConfirmButton: false,
-        customClass: { popup: 'rounded-2xl' },
       });
     }
   };
@@ -168,11 +180,7 @@ export default function Home() {
       const blob = await htmlToImage.toBlob(reporteRef.current, {
         pixelRatio: 2,
         backgroundColor: '#111621',
-        style: {
-          transform: 'scale(1)',
-          transformOrigin: 'top left',
-          margin: '0',
-        },
+        style: { transform: 'scale(1)', transformOrigin: 'top left', margin: '0' },
       });
 
       if (blob) {
@@ -183,7 +191,6 @@ export default function Home() {
           icon: 'success',
           timer: 3000,
           showConfirmButton: false,
-          customClass: { popup: 'rounded-2xl' },
         });
       }
     } catch (err) {
@@ -194,7 +201,7 @@ export default function Home() {
     }
   };
 
-  const getVehiculosHoy = () => {
+  const vehiculosHoyParaReporte = useMemo(() => {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
     return vehiculos.filter((v) => {
@@ -204,25 +211,23 @@ export default function Home() {
       fechaVehiculo.setHours(0, 0, 0, 0);
       return fechaVehiculo.getTime() === hoy.getTime();
     });
-  };
-  const vehiculosHoyParaReporte = getVehiculosHoy();
+  }, [vehiculos]);
 
-  const PortalPill = ({ name, active }) => {
-    if (active) {
-      return (
-        <div className="flex items-center gap-2 text-[#00d26a] font-bold bg-[#0b291d] border border-[#0d3b28] px-3 py-1.5 rounded-xl text-sm">
-          <CheckSquare className="w-4 h-4" />
-          <span>{name}</span>
-        </div>
-      );
-    }
-    return (
+  const PortalPill = ({ name, active }) =>
+    active ? (
+      <div className="flex items-center gap-2 text-[#00d26a] font-bold bg-[#0b291d] border border-[#0d3b28] px-3 py-1.5 rounded-xl text-sm">
+        <CheckSquare className="w-4 h-4" />
+        <span>{name}</span>
+      </div>
+    ) : (
       <div className="flex items-center gap-2 text-gray-500 font-bold bg-[#11141a] border border-[#1f242e] px-3 py-1.5 rounded-xl text-sm">
         <X className="w-4 h-4" />
         <span>{name}</span>
       </div>
     );
-  };
+
+  const minPriceNum = precioMin ? Number(String(precioMin).replace(/[^\d]/g, '')) : null;
+  const maxPriceNum = precioMax ? Number(String(precioMax).replace(/[^\d]/g, '')) : null;
 
   const filteredVehiculos = vehiculos.filter((v) => {
     const q = searchTerm.trim().toLowerCase();
@@ -232,18 +237,23 @@ export default function Home() {
       (v.fichaTecnica?.marca || '').toLowerCase().includes(q) ||
       (v.fichaTecnica?.modelo || '').toLowerCase().includes(q) ||
       (v.fichaTecnica?.version || '').toLowerCase().includes(q) ||
+      (v.fichaTecnica?.color || '').toLowerCase().includes(q) ||
       String(v.fichaTecnica?.anio || '').toLowerCase().includes(q) ||
       (v.fichaTecnica?.tipoVehiculo || '').toLowerCase().includes(q) ||
+      (v.fichaTecnica?.tipoCarroceria || '').toLowerCase().includes(q) ||
       (v.comercial?.tituloPublicacion || '').toLowerCase().includes(q);
 
-    const matchesMarca =
-      !filtroMarca || (v.fichaTecnica?.marca || '').trim().toLowerCase() === filtroMarca.toLowerCase();
+    const vMarca = (v.fichaTecnica?.marca || '').trim();
+    const vAnio = String(v.fichaTecnica?.anio || '').trim();
+    const vTipo = (v.fichaTecnica?.tipoVehiculo || '').trim();
+    const vPrecio = Number(v.comercial?.precio) || 0;
 
-    const matchesAnio =
-      !filtroAnio || String(v.fichaTecnica?.anio || '').trim() === filtroAnio;
-
-    const matchesTipo =
-      !filtroTipo || (v.fichaTecnica?.tipoVehiculo || '').trim().toLowerCase() === filtroTipo.toLowerCase();
+    const matchesMarca = selectedMarcas.length === 0 || selectedMarcas.includes(vMarca);
+    const matchesAnio = selectedAnios.length === 0 || selectedAnios.includes(vAnio);
+    const matchesTipo = selectedTipos.length === 0 || selectedTipos.includes(vTipo);
+    const matchesFrio = !onlyEquipoFrio || Boolean(v.fichaTecnica?.tieneEquipoFrio);
+    const matchesMin = minPriceNum === null || (vPrecio > 0 && vPrecio >= minPriceNum);
+    const matchesMax = maxPriceNum === null || (vPrecio > 0 && vPrecio <= maxPriceNum);
 
     const matchesFiltroPago =
       !isStaff ||
@@ -258,147 +268,298 @@ export default function Home() {
         (filtroEstadoVenta === 'disponibles' && !isSold) ||
         (filtroEstadoVenta === 'vendidos' && isSold);
 
-    return matchesSearch && matchesMarca && matchesAnio && matchesTipo && matchesFiltroPago && matchesEstadoVenta;
+    return (
+      matchesSearch &&
+      matchesMarca &&
+      matchesAnio &&
+      matchesTipo &&
+      matchesFrio &&
+      matchesMin &&
+      matchesMax &&
+      matchesFiltroPago &&
+      matchesEstadoVenta
+    );
   });
 
   const sortedVehiculos = [...filteredVehiculos].sort((a, b) => {
-    let comparison = 0;
-    if (sortBy === 'fecha') {
-      comparison = getFechaMillis(a.fechaIngreso) - getFechaMillis(b.fechaIngreso);
-    } else if (sortBy === 'precio') {
-      comparison = (Number(a.comercial?.precio) || 0) - (Number(b.comercial?.precio) || 0);
-    } else if (sortBy === 'marca') {
-      comparison = (a.fichaTecnica?.marca || '')
-        .toLowerCase()
-        .localeCompare((b.fichaTecnica?.marca || '').toLowerCase(), 'es');
-    } else if (sortBy === 'anio') {
-      comparison = (Number(a.fichaTecnica?.anio) || 0) - (Number(b.fichaTecnica?.anio) || 0);
+    if (sortOption === 'destacados') {
+      const diffDest = (b.destacado ? 1 : 0) - (a.destacado ? 1 : 0);
+      if (diffDest !== 0) return diffDest;
+      return getFechaMillis(b.fechaIngreso) - getFechaMillis(a.fechaIngreso);
     }
-    return sortOrder === 'asc' ? comparison : -comparison;
+    if (sortOption === 'precio_asc') {
+      return (Number(a.comercial?.precio) || Infinity) - (Number(b.comercial?.precio) || Infinity);
+    }
+    if (sortOption === 'precio_desc') {
+      return (Number(b.comercial?.precio) || 0) - (Number(a.comercial?.precio) || 0);
+    }
+    if (sortOption === 'anio_desc') {
+      return (Number(b.fichaTecnica?.anio) || 0) - (Number(a.fichaTecnica?.anio) || 0);
+    }
+    return getFechaMillis(b.fechaIngreso) - getFechaMillis(a.fechaIngreso);
   });
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 transition-colors">
-      {/* 1. Carrusel de Vehículos Destacados — SIEMPRE ARRIBA DE TODO (2 compactos lado a lado) */}
-      <FeaturedCarousel
-        vehiculos={vehiculosDestacados}
-        isStaff={isStaff}
-        canEdit={canEdit}
-      />
-
-      {/* 2. Bloque doble compacto: Izquierda Asistente IA | Derecha Compramos tu Vehículo */}
-      {!isStaff && (
-        <section className="mb-6 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-          {/* IZQUIERDA: Asistente IA */}
-          <div className="lg:col-span-7 rounded-xl bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 shadow-xs overflow-hidden flex flex-col">
-            <div className="h-[3px] w-full bg-[#1b3b8a]" />
-            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#dc2626] mb-1">
-                  <Sparkles className="w-3 h-3" />
-                  Asesor Virtual Dossil
-                </span>
-                <h1 className="text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight leading-snug">
-                  ¿En qué puedo ayudarte hoy?
-                </h1>
-              </div>
-
-              <form onSubmit={handleHeroAsk} className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={aiQuery}
-                  onChange={(e) => setAiQuery(e.target.value)}
-                  maxLength={400}
-                  placeholder="Ej: Camión frío -18°C, 5.000 kg o camioneta 4x4..."
-                  className="flex-1 min-w-0 rounded-lg bg-zinc-50 dark:bg-[#0f1116] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm text-zinc-900 dark:text-white focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none transition-colors"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-colors cursor-pointer shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Preguntar
-                </button>
-              </form>
-
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  'Camión con frío -18°C',
-                  '5.000 kg o pallets',
-                  'Camioneta 4x4',
-                  'Bajo $20 millones',
-                ].map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => askAssistant(prompt)}
-                    className="text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800/80 hover:bg-[#1b3b8a] hover:text-white text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            </div>
+  // Contenido reutilizable del panel de Filtros (sidebar desktop + cajón móvil)
+  const renderFilterGroups = () => (
+    <div className="space-y-4">
+      {isStaff && (
+        <div className="pb-3.5 border-b border-zinc-100 dark:border-zinc-800 space-y-2.5">
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              Estado de venta
+            </label>
+            <select
+              value={filtroEstadoVenta}
+              onChange={(e) => setFiltroEstadoVenta(e.target.value)}
+              className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-100 outline-none focus:border-[#1b3b8a] cursor-pointer"
+            >
+              <option value="disponibles">Disponibles</option>
+              <option value="vendidos">Vendidos</option>
+              <option value="todos">Todos</option>
+            </select>
           </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1">
+              Pago publicación
+            </label>
+            <select
+              value={filtroPago}
+              onChange={(e) => setFiltroPago(e.target.value)}
+              className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-100 outline-none focus:border-[#1b3b8a] cursor-pointer"
+            >
+              <option value="todas">Todas</option>
+              <option value="no-pagadas">No Pagadas</option>
+              <option value="pagadas">Pagadas</option>
+            </select>
+          </div>
+        </div>
+      )}
 
-          {/* DERECHA: Compramos tu Vehículo */}
+      {/* Marca */}
+      {marcasDisponibles.length > 0 && (
+        <div>
+          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Marca</p>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 max-h-40 overflow-y-auto pr-1">
+            {marcasDisponibles.map((marca) => {
+              const checked = selectedMarcas.includes(marca);
+              return (
+                <label
+                  key={marca}
+                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer truncate"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleInList(setSelectedMarcas, marca)}
+                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+                  />
+                  <span className="truncate" title={marca}>{marca}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Año */}
+      {aniosDisponibles.length > 0 && (
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Año</p>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 max-h-32 overflow-y-auto pr-1">
+            {aniosDisponibles.map((anio) => {
+              const checked = selectedAnios.includes(anio);
+              return (
+                <label
+                  key={anio}
+                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer tabular-nums"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleInList(setSelectedAnios, anio)}
+                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+                  />
+                  <span>{anio}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tipo de Vehículo */}
+      {tiposDisponibles.length > 0 && (
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Tipo de Vehículo</p>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+            {tiposDisponibles.map((tipo) => {
+              const checked = selectedTipos.includes(tipo);
+              return (
+                <label
+                  key={tipo}
+                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer truncate"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleInList(setSelectedTipos, tipo)}
+                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+                  />
+                  <span className="truncate" title={tipo}>{tipo}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Equipo de Frío */}
+      {hasColdVehicles && (
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Equipo de Frío</p>
+          <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-200 cursor-pointer font-medium">
+            <input
+              type="checkbox"
+              checked={onlyEquipoFrio}
+              onChange={(e) => setOnlyEquipoFrio(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+            />
+            <Snowflake className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            <span>Con Equipo de Frío</span>
+          </label>
+        </div>
+      )}
+
+      {/* Rango de Precio */}
+      <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+        <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Precio</p>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            value={precioMin}
+            onChange={(e) => setPrecioMin(e.target.value.replace(/[^\d]/g, ''))}
+            placeholder="Desde $ CLP"
+            className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-white outline-none focus:border-[#1b3b8a] tabular-nums"
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            value={precioMax}
+            onChange={(e) => setPrecioMax(e.target.value.replace(/[^\d]/g, ''))}
+            placeholder="Hasta $ CLP"
+            className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-white outline-none focus:border-[#1b3b8a] tabular-nums"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 transition-colors">
+      {/* 1. Destacados compactos (2 lado a lado) encima de todo */}
+      <FeaturedCarousel vehiculos={vehiculosDestacados} isStaff={isStaff} canEdit={canEdit} />
+
+      {/* 2. Franja delgada única: Asistente IA + Vende tu auto en 3 pasos */}
+      {!isStaff && (
+        <section className="mb-5 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 shadow-xs flex flex-col lg:flex-row lg:items-center gap-3">
+          <form onSubmit={handleHeroAsk} className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <Sparkles className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
+              <span className="text-sm font-extrabold text-zinc-900 dark:text-white whitespace-nowrap">
+                Asistente IA
+              </span>
+            </div>
+            <div className="flex-1 flex items-center gap-2 min-w-0">
+              <input
+                type="text"
+                value={aiQuery}
+                onChange={(e) => setAiQuery(e.target.value)}
+                maxLength={400}
+                placeholder="¿En qué puedo ayudarte hoy? Pregunta a nuestra IA..."
+                className="flex-1 min-w-0 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/15 outline-none"
+              />
+              <button
+                type="submit"
+                className="bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer shrink-0"
+              >
+                Preguntar
+              </button>
+            </div>
+          </form>
+
+          <div className="hidden lg:block h-7 w-px bg-zinc-200 dark:bg-zinc-700 shrink-0" />
+
           <Link
             to="/compramos-tu-vehiculo"
-            className="lg:col-span-5 rounded-xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] shadow-xs overflow-hidden flex flex-col transition-colors group"
+            className="inline-flex items-center justify-center lg:justify-start gap-1.5 text-xs sm:text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:text-[#dc2626] dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-zinc-100 dark:border-zinc-800"
           >
-            <div className="h-[3px] w-full bg-[#dc2626]" />
-            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-blue-100">
-                    <BadgeDollarSign className="w-3.5 h-3.5 text-white" />
-                    Venta directa y segura
-                  </span>
-                  <div className="w-8 h-8 rounded-md bg-[#dc2626] flex items-center justify-center shrink-0">
-                    <BadgeDollarSign className="w-4 h-4 text-white" />
-                  </div>
-                </div>
-
-                <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-tight leading-snug text-white">
-                  Compramos tu vehículo
-                </h2>
-                <p className="text-xs sm:text-sm text-blue-100/90 mt-1 leading-snug">
-                  Envía datos, fotos y documentos en pocos pasos para recibir una tasación rápida por WhatsApp.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/15">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-100">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-white shrink-0" />
-                  Evaluación sin compromiso
-                </span>
-                <span className="inline-flex items-center gap-1.5 bg-white text-[#111318] font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-lg group-hover:bg-zinc-100 transition-colors shrink-0">
-                  Cotizar
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </div>
-            </div>
+            <span>Vende tu auto en 3 pasos —</span>
+            <span className="text-[#dc2626] inline-flex items-center gap-1 font-extrabold">
+              Cotizar <ArrowRight className="w-3.5 h-3.5" />
+            </span>
           </Link>
         </section>
       )}
 
-      {/* Header compacto */}
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
-            {isStaff ? 'Stock Actualizado' : 'Vehículos Disponibles'}
-          </h2>
-          {!isStaff && (
-            <p className="text-zinc-500 dark:text-zinc-400 mt-0.5 text-xs sm:text-sm">
-              Explora nuestro catálogo y haz clic en cualquier vehículo para ver sus fotos y ficha completa.
-            </p>
+      {/* Buscador móvil (en desktop vive dentro del Navbar) */}
+      <div className="flex md:hidden gap-2 mb-4">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar marca, modelo o tipo..."
+            className="w-full pl-9 pr-8 py-2.5 text-sm rounded-lg bg-white dark:bg-[#14171d] border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white outline-none focus:border-[#1b3b8a]"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              aria-label="Limpiar búsqueda"
+            >
+              <X className="w-4 h-4" />
+            </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#14171d] border border-zinc-300 dark:border-zinc-700 text-sm font-bold text-zinc-800 dark:text-zinc-100 shrink-0 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          {activeFilterCount > 0 && (
+            <span className="bg-[#dc2626] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
       </div>
+
+      {/* Cajón móvil de filtros */}
+      {mobileFiltersOpen && (
+        <div className="lg:hidden mb-4 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-3 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white">Filtros</h3>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-bold text-[#dc2626] hover:underline cursor-pointer"
+              >
+                Limpiar
+              </button>
+            )}
+          </div>
+          {renderFilterGroups()}
+        </div>
+      )}
 
       {/* Aviso para usuarios logueados sin verificar / sin permisos */}
       {authInitialized && user && !isSuperAdmin && (!user.emailVerified || !isAuthorized || !isActive) && (
-        <div className="mb-5 flex items-start gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
+        <div className="mb-4 flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             {!user.emailVerified ? (
@@ -418,320 +579,136 @@ export default function Home() {
         </div>
       )}
 
-      {/* Barra de búsqueda + botón Filtrar */}
-      <div className="mb-6">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 rounded-xl overflow-hidden transition-colors">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-zinc-400" />
-            </div>
-            <input
-              type="text"
-              className="block w-full pl-11 pr-10 py-3.5 text-base border border-zinc-200 dark:border-zinc-700 focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none rounded-xl bg-white dark:bg-[#14171d] text-zinc-900 dark:text-white transition-colors"
-              placeholder={
-                isStaff
-                  ? 'Buscar por patente, marca, modelo o año...'
-                  : 'Buscar por marca, modelo, año o tipo...'
-              }
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            {searchTerm && (
+      {/* 3. Cuerpo principal Marketplace 2 columnas: Filtros Izquierda | Listado Derecha */}
+      <div id="catalogo-principal" className="flex flex-col lg:flex-row gap-5 items-start scroll-mt-20">
+        {/* Sidebar de Filtros (desktop sticky) */}
+        <aside className="hidden lg:block w-64 xl:w-68 shrink-0 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sticky top-20 shadow-xs">
+          <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-zinc-100 dark:border-zinc-800">
+            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white">Filtros</h3>
+            {(activeFilterCount > 0 || searchTerm) && (
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
-                aria-label="Limpiar búsqueda"
+                onClick={clearFilters}
+                className="text-xs font-bold text-[#dc2626] hover:underline cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                Limpiar
               </button>
             )}
           </div>
+          {renderFilterGroups()}
+        </aside>
 
-          <button
-            type="button"
-            onClick={() => setShowFilters((prev) => !prev)}
-            className={`inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-bold text-sm sm:text-base transition-colors border cursor-pointer shrink-0 ${
-              showFilters || activeFilterCount > 0
-                ? 'bg-[#1b3b8a] text-white border-[#1b3b8a] hover:bg-[#142c68]'
-                : 'bg-white dark:bg-[#14171d] text-zinc-800 dark:text-zinc-100 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-            }`}
-            aria-expanded={showFilters}
-          >
-            <SlidersHorizontal className="w-5 h-5" />
-            <span>Filtrar</span>
-            {activeFilterCount > 0 && (
-              <span className="ml-0.5 bg-[#dc2626] text-white text-xs font-extrabold w-5 h-5 rounded-full flex items-center justify-center tabular-nums">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
+        {/* Columna derecha: Barra de conteo/orden + tarjetas */}
+        <div className="flex-1 min-w-0 w-full space-y-3.5">
+          {/* Header del listado */}
+          <div className="bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+            <span className="text-xs sm:text-sm font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
+              <strong className="text-zinc-900 dark:text-white">{sortedVehiculos.length}</strong>{' '}
+              {sortedVehiculos.length === 1 ? 'vehículo disponible' : 'vehículos disponibles'}
+            </span>
 
-        {/* Panel desplegable de filtros (Marca, Año, Tipo) */}
-        {showFilters && (
-          <div className="mt-3 p-4 sm:p-5 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm transition-all">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label
-                  htmlFor="filtro-marca"
-                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
-                >
-                  Marca
-                </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden sm:inline">
+                  Ordenar por:
+                </span>
                 <select
-                  id="filtro-marca"
-                  value={filtroMarca}
-                  onChange={(e) => setFiltroMarca(e.target.value)}
-                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
+                  value={sortOption}
+                  onChange={(e) => setSortOption(e.target.value)}
+                  className="rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs font-bold text-zinc-800 dark:text-zinc-100 outline-none focus:border-[#1b3b8a] cursor-pointer"
                 >
-                  <option value="">Todas las marcas</option>
-                  {marcasDisponibles.map((marca) => (
-                    <option key={marca} value={marca}>
-                      {marca}
-                    </option>
-                  ))}
+                  <option value="destacados">Destacados</option>
+                  <option value="recientes">Más recientes</option>
+                  <option value="precio_asc">Menor precio</option>
+                  <option value="precio_desc">Mayor precio</option>
+                  <option value="anio_desc">Año más nuevo</option>
                 </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="filtro-anio"
-                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
-                >
-                  Año
-                </label>
-                <select
-                  id="filtro-anio"
-                  value={filtroAnio}
-                  onChange={(e) => setFiltroAnio(e.target.value)}
-                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
-                >
-                  <option value="">Todos los años</option>
-                  {aniosDisponibles.map((anio) => (
-                    <option key={anio} value={anio}>
-                      {anio}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="filtro-tipo"
-                  className="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5"
-                >
-                  Tipo de vehículo
-                </label>
-                <select
-                  id="filtro-tipo"
-                  value={filtroTipo}
-                  onChange={(e) => setFiltroTipo(e.target.value)}
-                  className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm font-semibold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none cursor-pointer"
-                >
-                  <option value="">Todos los tipos</option>
-                  {tiposDisponibles.map((tipo) => (
-                    <option key={tipo} value={tipo}>
-                      {tipo}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {canDelete && isSelectionMode ? (
+                <>
+                  <span className="text-xs font-bold text-zinc-500">{selectedIds.length} sel.</span>
+                  <button
+                    onClick={handleDeleteSelected}
+                    disabled={selectedIds.length === 0 || loading}
+                    className="inline-flex items-center gap-1 bg-[#dc2626] text-white px-2.5 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsSelectionMode(false);
+                      setSelectedIds([]);
+                    }}
+                    className="inline-flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  {canReporte && (
+                    <button
+                      onClick={generarReporteWhatsApp}
+                      disabled={generandoReporte}
+                      className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                      title="Generar imagen del reporte diario para WhatsApp"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{generandoReporte ? 'Generando...' : 'Reporte'}</span>
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      onClick={() => setIsSelectionMode(true)}
+                      className="inline-flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-zinc-200 cursor-pointer"
+                      title="Seleccionar varios para eliminar"
+                    >
+                      <CheckSquare className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Varios</span>
+                    </button>
+                  )}
+                </>
+              )}
             </div>
+          </div>
 
-            {activeFilterCount > 0 && (
-              <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700 flex justify-end">
+          {/* Listado horizontal */}
+          {loading && vehiculos.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl">
+              <Loader2 className="w-9 h-9 text-[#1b3b8a] animate-spin" />
+              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Cargando vehículos...</p>
+            </div>
+          ) : sortedVehiculos.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {sortedVehiculos.map((vehiculo) => (
+                <VehicleCard
+                  key={vehiculo.id}
+                  vehiculo={vehiculo}
+                  selectable={canDelete && isSelectionMode}
+                  isSelected={selectedIds.includes(vehiculo.id)}
+                  onSelect={handleSelect}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-16 bg-white dark:bg-[#14171d] rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-4">
+              <p className="text-zinc-600 dark:text-zinc-300 font-semibold text-sm sm:text-base mb-3">
+                No se encontraron vehículos con los filtros seleccionados.
+              </p>
+              {(searchTerm || activeFilterCount > 0) && (
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Limpiar filtros
+                  <RotateCcw className="w-4 h-4" /> Mostrar todos
                 </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Chips de filtros activos */}
-        {activeFilterCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mt-3">
-            {filtroMarca && (
-              <button
-                type="button"
-                onClick={() => setFiltroMarca('')}
-                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-              >
-                Marca: {filtroMarca} <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {filtroAnio && (
-              <button
-                type="button"
-                onClick={() => setFiltroAnio('')}
-                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-              >
-                Año: {filtroAnio} <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {filtroTipo && (
-              <button
-                type="button"
-                onClick={() => setFiltroTipo('')}
-                className="inline-flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 px-3 py-1 rounded-full text-xs font-bold cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-              >
-                Tipo: {filtroTipo} <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Sub-header con conteo, orden y controles de staff */}
-      <div className="mb-6 border-b border-gray-200 dark:border-gray-800 pb-4 flex flex-col sm:flex-row justify-between sm:items-end gap-4 transition-colors">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-            {searchTerm || activeFilterCount > 0 ? 'Resultados' : 'Catálogo'}
-          </h2>
-          <span className="text-gray-500 dark:text-gray-400 font-medium text-sm">
-            {sortedVehiculos.length} {sortedVehiculos.length === 1 ? 'vehículo' : 'vehículos'}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Filtro de estado de venta y pago SOLO visible para equipo autorizado */}
-          {isStaff && (
-            <>
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-                <select
-                  value={filtroEstadoVenta}
-                  onChange={(e) => setFiltroEstadoVenta(e.target.value)}
-                  className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
-                >
-                  <option value="disponibles" className="text-gray-900">Disponibles</option>
-                  <option value="vendidos" className="text-gray-900">Vendidos</option>
-                  <option value="todos" className="text-gray-900">Todos</option>
-                </select>
-              </div>
-              <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-                <select
-                  value={filtroPago}
-                  onChange={(e) => setFiltroPago(e.target.value)}
-                  className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1 px-2"
-                >
-                  <option value="todas" className="text-gray-900">Todas las Pub.</option>
-                  <option value="no-pagadas" className="text-gray-900">No Pagadas</option>
-                  <option value="pagadas" className="text-gray-900">Pagadas</option>
-                </select>
-              </div>
-            </>
-          )}
-
-          <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
-            <div className="flex items-center px-2 text-gray-500 dark:text-gray-400">
-              <ArrowDownUp className="w-4 h-4 mr-1" />
-              <span className="text-sm font-medium hidden sm:inline">Ordenar:</span>
+              )}
             </div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="bg-transparent text-sm font-bold text-gray-700 dark:text-gray-300 outline-none cursor-pointer py-1"
-            >
-              <option value="fecha" className="text-gray-900">Más recientes</option>
-              <option value="precio" className="text-gray-900">Precio</option>
-              <option value="anio" className="text-gray-900">Año</option>
-              <option value="marca" className="text-gray-900">Marca</option>
-            </select>
-            <button
-              onClick={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-              className="px-2 py-1 ml-1 text-xs font-bold bg-white dark:bg-gray-700 rounded shadow-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors cursor-pointer"
-              title="Cambiar orden ascendente/descendente"
-            >
-              {sortOrder === 'asc' ? 'ASC' : 'DESC'}
-            </button>
-          </div>
-
-          {canDelete && isSelectionMode ? (
-            <>
-              <span className="text-sm font-medium text-gray-500 mr-2">{selectedIds.length} seleccionados</span>
-              <button
-                onClick={handleDeleteSelected}
-                disabled={selectedIds.length === 0 || loading}
-                className="flex items-center gap-1.5 bg-red-100 text-red-600 hover:bg-red-200 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" /> Eliminar
-              </button>
-              <button
-                onClick={() => {
-                  setIsSelectionMode(false);
-                  setSelectedIds([]);
-                }}
-                className="flex items-center gap-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 px-3 py-2 rounded-lg font-bold transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" /> Cancelar
-              </button>
-            </>
-          ) : (
-            <>
-              {canReporte && (
-                <button
-                  onClick={generarReporteWhatsApp}
-                  disabled={generandoReporte}
-                  className="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 px-3 py-2 rounded-lg font-bold transition-colors disabled:opacity-50 cursor-pointer"
-                  title="Generar reporte como imagen de los vehículos ingresados hoy"
-                >
-                  {generandoReporte ? <Camera className="w-4 h-4 animate-pulse" /> : <Camera className="w-4 h-4" />}
-                  {generandoReporte ? 'Generando...' : 'Reporte Diario'}
-                </button>
-              )}
-              {canDelete && (
-                <button
-                  onClick={() => setIsSelectionMode(true)}
-                  className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 px-3 py-2 rounded-lg font-bold transition-colors cursor-pointer"
-                >
-                  <CheckSquare className="w-4 h-4" /> Seleccionar Varios
-                </button>
-              )}
-            </>
           )}
         </div>
       </div>
-
-      {/* Listado horizontal de vehículos */}
-      {loading && vehiculos.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3">
-          <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-          <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Cargando vehículos...</p>
-        </div>
-      ) : sortedVehiculos.length > 0 ? (
-        <div className="flex flex-col gap-5">
-          {sortedVehiculos.map((vehiculo) => (
-            <VehicleCard
-              key={vehiculo.id}
-              vehiculo={vehiculo}
-              selectable={canDelete && isSelectionMode}
-              isSelected={selectedIds.includes(vehiculo.id)}
-              onSelect={handleSelect}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-20 bg-white dark:bg-gray-800/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 transition-colors px-4">
-          <p className="text-gray-500 dark:text-gray-400 text-lg mb-4">
-            No se encontraron vehículos con los filtros seleccionados.
-          </p>
-          {(searchTerm || activeFilterCount > 0) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" /> Mostrar todos los vehículos
-            </button>
-          )}
-        </div>
-      )}
 
       {/* OFF-SCREEN CARD PARA EXPORTACION REPORTE DIARIO */}
       <div className="fixed top-[-9999px] left-[-9999px] opacity-0 pointer-events-none">
