@@ -278,67 +278,65 @@ export default function Home() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 transition-colors">
-      {/* Bloque principal doble: Izquierda Asistente IA | Derecha Compramos tu Vehículo */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 transition-colors">
+      {/* 1. Carrusel de Vehículos Destacados — SIEMPRE ARRIBA DE TODO (2 compactos lado a lado) */}
+      <FeaturedCarousel
+        vehiculos={vehiculosDestacados}
+        isStaff={isStaff}
+        canEdit={canEdit}
+      />
+
+      {/* 2. Bloque doble compacto: Izquierda Asistente IA | Derecha Compramos tu Vehículo */}
       {!isStaff && (
-        <section className="mb-8 grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+        <section className="mb-6 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
           {/* IZQUIERDA: Asistente IA */}
-          <div className="rounded-2xl bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden flex flex-col">
-            <div className="h-1 w-full bg-[#1b3b8a]" />
-            <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
+          <div className="lg:col-span-7 rounded-xl bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 shadow-xs overflow-hidden flex flex-col">
+            <div className="h-[3px] w-full bg-[#1b3b8a]" />
+            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#dc2626] mb-2">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Asesor Virtual Dossil Automotriz
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#dc2626] mb-1">
+                  <Sparkles className="w-3 h-3" />
+                  Asesor Virtual Dossil
                 </span>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight leading-tight">
+                <h1 className="text-lg sm:text-xl font-extrabold text-zinc-900 dark:text-white tracking-tight leading-snug">
                   ¿En qué puedo ayudarte hoy?
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
-                  Dime qué tipo de vehículo, capacidad de carga, equipo de frío o presupuesto buscas y te muestro opciones reales de nuestro stock.
-                </p>
               </div>
 
-              <div className="mt-6">
-                <form
-                  onSubmit={handleHeroAsk}
-                  className="flex flex-col sm:flex-row gap-2.5"
+              <form onSubmit={handleHeroAsk} className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={aiQuery}
+                  onChange={(e) => setAiQuery(e.target.value)}
+                  maxLength={400}
+                  placeholder="Ej: Camión frío -18°C, 5.000 kg o camioneta 4x4..."
+                  className="flex-1 min-w-0 rounded-lg bg-zinc-50 dark:bg-[#0f1116] border border-zinc-300 dark:border-zinc-700 px-3.5 py-2.5 text-sm text-zinc-900 dark:text-white focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none transition-colors"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm px-4 py-2.5 rounded-lg transition-colors cursor-pointer shrink-0"
                 >
-                  <input
-                    type="text"
-                    value={aiQuery}
-                    onChange={(e) => setAiQuery(e.target.value)}
-                    maxLength={400}
-                    placeholder="Ej: Camión con frío -18°C o 5.000 kg..."
-                    className="flex-1 min-w-0 rounded-xl bg-zinc-50 dark:bg-[#0f1116] border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-zinc-900 dark:text-white focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/20 outline-none transition-colors"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center justify-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm px-5 py-3 rounded-xl transition-colors cursor-pointer shrink-0"
-                  >
-                    <Send className="w-4 h-4" />
-                    Preguntar a la IA
-                  </button>
-                </form>
+                  <Send className="w-3.5 h-3.5" />
+                  Preguntar
+                </button>
+              </form>
 
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {[
-                    'Camión con equipo de frío -18°C',
-                    'Camión para 5.000 kg o pallets',
-                    'Camioneta 4x4',
-                    'Furgón para reparto',
-                    'Bajo $20 millones',
-                  ].map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => askAssistant(prompt)}
-                      className="text-xs font-semibold bg-zinc-100 dark:bg-zinc-800/80 hover:bg-[#1b3b8a] hover:text-white text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Camión con frío -18°C',
+                  '5.000 kg o pallets',
+                  'Camioneta 4x4',
+                  'Bajo $20 millones',
+                ].map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => askAssistant(prompt)}
+                    className="text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800/80 hover:bg-[#1b3b8a] hover:text-white text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -346,51 +344,37 @@ export default function Home() {
           {/* DERECHA: Compramos tu Vehículo */}
           <Link
             to="/compramos-tu-vehiculo"
-            className="rounded-2xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] shadow-sm overflow-hidden flex flex-col transition-colors group"
+            className="lg:col-span-5 rounded-xl bg-[#1b3b8a] hover:bg-[#142c68] text-white border border-[#142c68] shadow-xs overflow-hidden flex flex-col transition-colors group"
           >
-            <div className="h-1 w-full bg-[#dc2626]" />
-            <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
+            <div className="h-[3px] w-full bg-[#dc2626]" />
+            <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
               <div>
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-blue-100">
-                    <BadgeDollarSign className="w-4 h-4 text-white" />
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-blue-100">
+                    <BadgeDollarSign className="w-3.5 h-3.5 text-white" />
                     Venta directa y segura
                   </span>
-                  <div className="w-11 h-11 rounded-lg bg-[#dc2626] flex items-center justify-center shrink-0">
-                    <BadgeDollarSign className="w-6 h-6 text-white" />
+                  <div className="w-8 h-8 rounded-md bg-[#dc2626] flex items-center justify-center shrink-0">
+                    <BadgeDollarSign className="w-4 h-4 text-white" />
                   </div>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-tight text-white">
+                <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-tight leading-snug text-white">
                   Compramos tu vehículo
                 </h2>
-                <p className="text-sm sm:text-base text-blue-100/90 mt-2 leading-relaxed">
-                  Envía los datos, fotos y documentos de tu vehículo en pocos pasos para recibir una evaluación rápida de nuestro equipo.
+                <p className="text-xs sm:text-sm text-blue-100/90 mt-1 leading-snug">
+                  Envía datos, fotos y documentos en pocos pasos para recibir una tasación rápida por WhatsApp.
                 </p>
-
-                <ul className="mt-5 space-y-2 text-sm text-blue-50">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-                    <span>Inspección visual guiada de rayas y abolladuras</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-                    <span>Adjunta Autofact, anotaciones y fotos en orden</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-                    <span>Respuesta directa por WhatsApp</span>
-                  </li>
-                </ul>
               </div>
 
-              <div className="mt-6 pt-5 border-t border-white/15 flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-blue-100 uppercase tracking-wider">
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/15">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-100">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-white shrink-0" />
                   Evaluación sin compromiso
                 </span>
-                <span className="inline-flex items-center gap-2 bg-white text-[#111318] font-extrabold text-sm px-5 py-3 rounded-xl group-hover:bg-zinc-100 transition-colors shrink-0">
-                  Cotizar ahora
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                <span className="inline-flex items-center gap-1.5 bg-white text-[#111318] font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-lg group-hover:bg-zinc-100 transition-colors shrink-0">
+                  Cotizar
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
             </div>
@@ -398,14 +382,14 @@ export default function Home() {
         </section>
       )}
 
-      {/* Header estilo compra-venta */}
-      <div className="mb-6 sm:mb-8 text-center sm:text-left flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      {/* Header compacto */}
+      <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-zinc-900 dark:text-white tracking-tight">
             {isStaff ? 'Stock Actualizado' : 'Vehículos Disponibles'}
           </h2>
           {!isStaff && (
-            <p className="text-zinc-500 dark:text-zinc-400 mt-1 text-sm sm:text-base">
+            <p className="text-zinc-500 dark:text-zinc-400 mt-0.5 text-xs sm:text-sm">
               Explora nuestro catálogo y haz clic en cualquier vehículo para ver sus fotos y ficha completa.
             </p>
           )}
@@ -414,7 +398,7 @@ export default function Home() {
 
       {/* Aviso para usuarios logueados sin verificar / sin permisos */}
       {authInitialized && user && !isSuperAdmin && (!user.emailVerified || !isAuthorized || !isActive) && (
-        <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
+        <div className="mb-5 flex items-start gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             {!user.emailVerified ? (
@@ -433,13 +417,6 @@ export default function Home() {
           </div>
         </div>
       )}
-
-      {/* Carrusel de Vehículos Destacados */}
-      <FeaturedCarousel
-        vehiculos={vehiculosDestacados}
-        isStaff={isStaff}
-        canEdit={canEdit}
-      />
 
       {/* Barra de búsqueda + botón Filtrar */}
       <div className="mb-6">
