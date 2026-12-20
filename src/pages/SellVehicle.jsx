@@ -27,6 +27,7 @@ import { MARCAS_MODELOS } from '../data/catalog';
 import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
 import VehicleDamageMap, { VEHICLE_BODY_TYPES } from '../components/VehicleDamageMap';
 import VehicleTypeSilhouette from '../components/VehicleTypeSilhouette';
+import { compressImageFile } from '../utils/imageCompress';
 
 const FOTO_SLOTS = [
   { key: 'delantera', label: 'Delantera', hint: 'Frente completo del vehículo' },
@@ -189,9 +190,10 @@ export default function SellVehicle() {
   };
 
   const uploadFile = async (folderId, prefix, file) => {
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+    const processed = file?.type?.startsWith('image/') ? await compressImageFile(file) : file;
+    const safeName = (processed.name || 'archivo').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
     const storageRef = ref(storage, `tasaciones/${folderId}/${prefix}_${uuidv4().slice(0, 8)}_${safeName}`);
-    await uploadBytes(storageRef, file);
+    await uploadBytes(storageRef, processed, { contentType: processed.type || undefined });
     return getDownloadURL(storageRef);
   };
 

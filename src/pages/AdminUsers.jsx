@@ -33,6 +33,7 @@ import { db } from '../config/firebase';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
 import { useCompanyStore } from '../store/useCompanyStore';
+import { useVehicleStore } from '../store/useVehicleStore';
 import CompanySettingsForm from '../components/CompanySettingsForm';
 import {
   SUPER_ADMIN_EMAIL,
@@ -64,6 +65,37 @@ export default function AdminUsers() {
     saveWhatsAppSettings,
   } = useSettingsStore();
   const subscribeCompany = useCompanyStore((s) => s.subscribeCompany);
+  const migrateLegacyPrivateFields = useVehicleStore((s) => s.migrateLegacyPrivateFields);
+  const [migratingSecurity, setMigratingSecurity] = useState(false);
+
+  const handleMigratePrivateFields = async () => {
+    const confirm = await Swal.fire({
+      title: '¿Proteger datos sensibles del stock?',
+      html: '<p style="font-size:14px;">Se moverán <strong>VIN</strong>, <strong>N° Motor</strong>, <strong>Documento PDF</strong> y <strong>Estado de Pago</strong> a la subcolección privada <code>privado/datos</code> (invisible para visitantes sin sesión) y se eliminarán del documento público.</p>',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1b3b8a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, proteger ahora',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!confirm.isConfirmed) return;
+
+    setMigratingSecurity(true);
+    try {
+      const res = await migrateLegacyPrivateFields();
+      Swal.fire({
+        icon: 'success',
+        title: 'Datos protegidos correctamente',
+        html: `<p style="font-size:14px;">Total revisados: <strong>${res.total}</strong><br/>Migrados ahora: <strong>${res.migrated}</strong><br/>Ya protegidos: <strong>${res.alreadyClean}</strong></p>`,
+        confirmButtonColor: '#1b3b8a',
+      });
+    } catch (err) {
+      Swal.fire('Error', `No se pudo completar la migración: ${err.message}`, 'error');
+    } finally {
+      setMigratingSecurity(false);
+    }
+  };
 
   useEffect(() => {
     const unsub = subscribeCompany();
@@ -504,6 +536,32 @@ export default function AdminUsers() {
       {/* Datos de la Empresa (Parte Vendedora) para Contratos de Compraventa PDF */}
       <div className="mb-6">
         <CompanySettingsForm />
+      </div>
+
+      {/* Seguridad y privacidad de VIN / N° Motor / Documentos */}
+      <div className="mb-6 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 border-l-4 border-l-[#1b3b8a] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#1b3b8a] text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white leading-tight">
+              Blindaje de VIN, N° Motor y Documentos
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Ejecuta esto una sola vez para mover los datos sensibles de vehículos antiguos a la colección privada (los nuevos y editados ya se guardan privados automáticamente).
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleMigratePrivateFields}
+          disabled={migratingSecurity}
+          className="self-start sm:self-center inline-flex items-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white px-4 py-2.5 rounded-lg text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer shrink-0"
+        >
+          {migratingSecurity ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+          {migratingSecurity ? 'Protegiendo...' : 'Proteger registros existentes'}
+        </button>
       </div>
 
       {/* Info notice */}

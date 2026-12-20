@@ -44,6 +44,18 @@ service cloud.firestore {
     //   - fechaVenta: timestamp | string | null (optional; string <= 64 chars for ISO dates like "YYYY-MM-DD")
     //   - ventaId: string | null (optional, <= 120 chars; reference to ventas/{ventaId})
     //
+    // Subcollection: vehiculos/{vehicleId}/privado
+    // Document ID: "datos" (PRIVATE — isolates sensitive vehicle identifiers & internal flags from public catalog)
+    // Read: Super Admin or active authorized users.
+    // Create/Update: docId == "datos" only; Super Admin or active authorized users with create, edit, or togglePago.
+    // Delete: Super Admin or active authorized users with delete.
+    // Fields:
+    //   - vin: string | null (optional, <= 120 chars)
+    //   - numeroMotor: string | null (optional, <= 120 chars)
+    //   - documento: string | null (optional, <= 2000 chars; PDF URL)
+    //   - pagoPublicacion: bool (optional)
+    //   - updatedAt: timestamp (optional)
+    //
     // Collection: ventas (PRIVATE — contains buyer PII: compradorNombre, compradorRut)
     // Document ID: auto-generated Firestore ID
     // Read: Super Admin or active authorized users.
@@ -60,7 +72,7 @@ service cloud.firestore {
     //   - tipoContrato: string (optional, <= 20 chars, enum: "liviano" | "pesado")
     //   - precio: int | float (required, 0..1000000000000)
     //   - fechaVenta: string (required, format: "YYYY-MM-DD")
-    //   - mesVenta: string (required, format: "YYYY-MM")
+    //   - mesVenta: string (required, format: "YYYY-MM", must equal fechaVenta[0:7])
     //   - formaPago: string (optional, <= 400 chars)
     //   - compradorNombre: string (optional, <= 160 chars) — PII
     //   - compradorRut: string (optional, <= 30 chars) — PII
@@ -572,6 +584,26 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Domain Validators: vehiculos/{vehicleId}/privado
+    // ===============================================================
+
+    function isValidVehiclePrivate(data) {
+      let allowedKeys = [
+        'vin',
+        'numeroMotor',
+        'documento',
+        'pagoPublicacion',
+        'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedKeys)
+        && isValidOptionalNullableString(data, 'vin', 120)
+        && isValidOptionalNullableString(data, 'numeroMotor', 120)
+        && isValidOptionalNullableString(data, 'documento', 2000)
+        && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
     // Domain Validators: settings
     // ===============================================================
 
@@ -704,6 +736,7 @@ service cloud.firestore {
         && (data.precio is int || data.precio is float) && data.precio >= 0 && data.precio <= 1000000000000
         && data.fechaVenta is string && data.fechaVenta.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && data.mesVenta is string && data.mesVenta.matches('^\\d{4}-\\d{2}$')
+        && data.mesVenta == data.fechaVenta[0:7]
         && (!('patente' in data) || (data.patente is string && data.patente.size() <= 30))
         && (!('marca' in data) || (data.marca is string && data.marca.size() <= 100))
         && (!('modelo' in data) || (data.modelo is string && data.modelo.size() <= 120))
@@ -771,6 +804,21 @@ service cloud.firestore {
 
       // Delete: Super Admin or active authorized user with permissions.delete.
       allow delete: if hasPermission('delete');
+
+      // -------------------------------------------------------------
+      // Subcollection: vehiculos/{vehicleId}/privado/{docId}
+      // -------------------------------------------------------------
+      match /privado/{docId} {
+        // Isolates vin, numeroMotor, documento PDF URL, and internal pagoPublicacion
+        // from the publicly readable parent vehiculos/{vehicleId} document.
+        allow read: if isSuperAdmin() || isActiveAuthorizedUser();
+
+        allow create, update: if docId == 'datos'
+          && (isSuperAdmin() || hasPermission('create') || hasPermission('edit') || hasPermission('togglePago'))
+          && isValidVehiclePrivate(request.resource.data);
+
+        allow delete: if hasPermission('delete');
+      }
     }
 
     // ===============================================================
@@ -831,16 +879,26 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || isActiveAuthorizedUser();
 
       // Create: Super Admin or active verified staff with edit/publish/togglePago.
+      // Non-superadmin users cannot spoof vendedorEmail as another user.
       allow create: if (
           isSuperAdmin()
-          || (hasVerifiedEmail() && exists(userDocPath()) && canRegisterSaleDoc())
+          || (
+            hasVerifiedEmail()
+            && exists(userDocPath())
+            && canRegisterSaleDoc()
+            && (!('vendedorEmail' in request.resource.data)
+                || request.resource.data.vendedorEmail == ''
+                || (request.resource.data.vendedorEmail is string
+                    && request.resource.data.vendedorEmail.lower() == userEmail()))
+          )
         )
         && isValidVenta(request.resource.data);
 
-      // Update: Super Admin or active verified staff with edit; createdAt immutable.
+      // Update: Super Admin or active verified staff with edit; createdAt and vehiculoId immutable.
       allow update: if (isSuperAdmin() || hasPermission('edit'))
         && isValidVenta(request.resource.data)
-        && isCreatedAtImmutable();
+        && isCreatedAtImmutable()
+        && request.resource.data.vehiculoId == resource.data.vehiculoId;
 
       // Delete: Super Admin or active authorized user with permissions.delete.
       allow delete: if hasPermission('delete');

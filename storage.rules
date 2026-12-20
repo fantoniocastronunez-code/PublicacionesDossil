@@ -1,0 +1,76 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function superAdminEmail() {
+      return 'fantoniocastronunez@gmail.com';
+    }
+
+    function hasVerifiedEmail() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isSuperAdmin() {
+      return hasVerifiedEmail() && userEmail() == superAdminEmail();
+    }
+
+    function isActiveStaff() {
+      return isSuperAdmin()
+        || (hasVerifiedEmail()
+            && firestore.exists(/databases/(default)/documents/authorized_users/$(userEmail()))
+            && firestore.get(/databases/(default)/documents/authorized_users/$(userEmail())).data.active == true);
+    }
+
+    function isAllowedImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function isAllowedDoc() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 15 * 1024 * 1024
+        && (request.resource.contentType == 'application/pdf'
+            || request.resource.contentType.matches('image/.*'));
+    }
+
+    // Fotos públicas del catálogo de vehículos:
+    // Lectura pública (para el catálogo), escritura/eliminación solo equipo autorizado.
+    match /vehiculos/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isActiveStaff() && isAllowedImage();
+      allow delete: if isActiveStaff();
+    }
+
+    // Documentos internos de vehículos (padrón, anotaciones, PDFs):
+    // Acceso estrictamente restringido al equipo autorizado.
+    match /docs/{allPaths=**} {
+      allow read: if isActiveStaff();
+      allow create, update: if isActiveStaff() && isAllowedDoc();
+      allow delete: if isActiveStaff();
+    }
+
+    // Solicitudes "Compramos tu Vehículo":
+    // Cualquier cliente puede SUBIR fotos/certificados con tope de tamaño y tipo estricto,
+    // pero NO puede listar, leer, sobrescribir ni borrar archivos de otros clientes.
+    match /tasaciones/{allPaths=**} {
+      allow read, delete: if isActiveStaff();
+      allow create: if isAllowedDoc();
+      allow update: if false;
+    }
+
+    // Denegar todo lo demás por defecto.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

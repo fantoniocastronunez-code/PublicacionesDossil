@@ -17,11 +17,25 @@ const SalesReport = lazy(() => import('./pages/SalesReport'));
 import { useThemeStore } from './store/useThemeStore';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
+import { useVehicleStore } from './store/useVehicleStore';
 
 function App() {
   const { isDarkMode } = useThemeStore();
   const initAuth = useAuthStore((state) => state.initAuth);
+  const user = useAuthStore((state) => state.user);
+  const isSuperAdmin = useAuthStore((state) => state.isSuperAdmin);
+  const isAuthorized = useAuthStore((state) => state.isAuthorized);
+  const isActive = useAuthStore((state) => state.isActive);
   const initSettings = useSettingsStore((state) => state.initSettings);
+  const loadPrivateVehicleData = useVehicleStore((state) => state.loadPrivateVehicleData);
+
+  const isStaff = Boolean(user?.emailVerified && (isSuperAdmin || (isAuthorized && isActive)));
+
+  useEffect(() => {
+    if (isStaff) {
+      loadPrivateVehicleData();
+    }
+  }, [isStaff, loadPrivateVehicleData]);
 
   useEffect(() => {
     const unsubscribe = initAuth();
