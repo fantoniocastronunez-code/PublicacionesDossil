@@ -20,6 +20,8 @@ import {
   Sparkles,
   ArrowRight,
   Snowflake,
+  BadgeDollarSign,
+  Send,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import * as htmlToImage from 'html-to-image';
@@ -32,6 +34,23 @@ export default function Home() {
   const askAssistant = useAssistantStore((s) => s.ask);
   const { searchTerm, setSearchTerm, clearSearch } = useCatalogSearchStore();
   const [aiQuery, setAiQuery] = useState('');
+  const AI_PLACEHOLDERS = useMemo(
+    () => [
+      'Camión con equipo de frío -18°C…',
+      'Camión para 5.000 kg o 11 pallets…',
+      'Camioneta 4x4 con CarPlay…',
+      'Apto licencia Clase B bajo $25M…',
+    ],
+    []
+  );
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setPlaceholderIdx((prev) => (prev + 1) % AI_PLACEHOLDERS.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [AI_PLACEHOLDERS.length]);
 
   const handleHeroAsk = (e) => {
     e.preventDefault();
@@ -456,49 +475,111 @@ export default function Home() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 transition-colors">
-      {/* 1. Destacados compactos (2 lado a lado) encima de todo */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 transition-colors">
+      {/* 1. Banner destacado superior: COMPRAMOS TU VEHÍCULO */}
+      {!isStaff && (
+        <Link
+          to="/compramos-tu-vehiculo"
+          className="mb-5 group block rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white border border-[#b91c1c] shadow-md transition-colors overflow-hidden"
+        >
+          <div className="px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative w-10 h-10 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                <span className="absolute inset-0 rounded-lg bg-white/40 animate-dossil-ring" />
+                <BadgeDollarSign className="w-5 h-5 text-white relative z-10" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm sm:text-base font-extrabold uppercase tracking-tight leading-tight">
+                    Compramos tu vehículo
+                  </span>
+                  <span className="bg-amber-400 text-zinc-950 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded">
+                    Tasación rápida
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-red-50 leading-snug mt-0.5">
+                  Envía datos, fotos y documentos en 3 pasos y recibe una oferta directa por WhatsApp.
+                </p>
+              </div>
+            </div>
+
+            <span className="dossil-shimmer-btn self-start sm:self-center inline-flex items-center gap-2 bg-white text-[#b91c1c] font-extrabold text-xs sm:text-sm px-4 sm:px-5 py-2.5 rounded-lg shadow-xs group-hover:bg-red-50 transition-colors whitespace-nowrap shrink-0">
+              Cotizar ahora
+              <ArrowRight className="w-4 h-4 animate-dossil-nudge" />
+            </span>
+          </div>
+        </Link>
+      )}
+
+      {/* 2. Destacados compactos (2 lado a lado) */}
       <FeaturedCarousel vehiculos={vehiculosDestacados} isStaff={isStaff} canEdit={canEdit} />
 
-      {/* 2. Franja delgada única: Asistente IA + Vende tu auto en 3 pasos */}
+      {/* 3. Barra llamativa y animada: ASISTENTE IA */}
       {!isStaff && (
-        <section className="mb-5 bg-white dark:bg-[#14171d] border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 shadow-xs flex flex-col lg:flex-row lg:items-center gap-3">
-          <form onSubmit={handleHeroAsk} className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <Sparkles className="w-4 h-4 text-[#1b3b8a] dark:text-blue-400" />
-              <span className="text-sm font-extrabold text-zinc-900 dark:text-white whitespace-nowrap">
-                Asistente IA
-              </span>
-            </div>
-            <div className="flex-1 flex items-center gap-2 min-w-0">
-              <input
-                type="text"
-                value={aiQuery}
-                onChange={(e) => setAiQuery(e.target.value)}
-                maxLength={400}
-                placeholder="¿En qué puedo ayudarte hoy? Pregunta a nuestra IA..."
-                className="flex-1 min-w-0 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs sm:text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:border-[#1b3b8a] focus:ring-2 focus:ring-[#1b3b8a]/15 outline-none"
-              />
-              <button
-                type="submit"
-                className="bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer shrink-0"
-              >
-                Preguntar
-              </button>
-            </div>
-          </form>
+        <section className="mb-5 bg-[#1b3b8a] border border-[#142c68] rounded-xl shadow-md overflow-hidden">
+          <div className="h-[3px] w-full bg-[#dc2626]" />
+          <div className="px-4 sm:px-5 py-4 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="relative w-10 h-10 rounded-full bg-white text-[#1b3b8a] flex items-center justify-center shrink-0">
+                  <span className="absolute inset-0 rounded-full bg-amber-300/60 animate-dossil-ring" />
+                  <Sparkles className="w-5 h-5 relative z-10 animate-dossil-float text-[#dc2626]" />
+                </div>
+                <div className="leading-tight">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm sm:text-base font-extrabold text-white whitespace-nowrap">
+                      Asistente IA
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-200 bg-emerald-950/50 border border-emerald-400/30 px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      En línea
+                    </span>
+                  </div>
+                  <p className="text-xs text-blue-100 mt-0.5">
+                    ¿En qué puedo ayudarte hoy? Dime qué necesitas y busco en el stock.
+                  </p>
+                </div>
+              </div>
 
-          <div className="hidden lg:block h-7 w-px bg-zinc-200 dark:bg-zinc-700 shrink-0" />
+              <form onSubmit={handleHeroAsk} className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+                <input
+                  type="text"
+                  value={aiQuery}
+                  onChange={(e) => setAiQuery(e.target.value)}
+                  maxLength={400}
+                  placeholder={`Ej: ${AI_PLACEHOLDERS[placeholderIdx]}`}
+                  className="flex-1 min-w-0 rounded-lg bg-white text-zinc-900 placeholder:text-zinc-400 border border-white/80 px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:ring-amber-400 outline-none"
+                />
+                <button
+                  type="submit"
+                  className="dossil-shimmer-btn inline-flex items-center justify-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs sm:text-sm px-5 py-2.5 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Preguntar a la IA
+                </button>
+              </form>
+            </div>
 
-          <Link
-            to="/compramos-tu-vehiculo"
-            className="inline-flex items-center justify-center lg:justify-start gap-1.5 text-xs sm:text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:text-[#dc2626] dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-zinc-100 dark:border-zinc-800"
-          >
-            <span>Vende tu auto en 3 pasos —</span>
-            <span className="text-[#dc2626] inline-flex items-center gap-1 font-extrabold">
-              Cotizar <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Link>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] font-semibold text-blue-200 mr-1">Prueba:</span>
+              {[
+                'Camión con frío -18°C',
+                '5.000 kg o pallets',
+                'Camioneta 4x4',
+                'Apto Clase B',
+                'Bajo $20 millones',
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => askAssistant(prompt)}
+                  className="text-[11px] font-bold bg-white/10 hover:bg-white hover:text-[#1b3b8a] text-white border border-white/20 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
       )}
 

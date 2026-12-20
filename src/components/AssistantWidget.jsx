@@ -163,18 +163,31 @@ export default function AssistantWidget() {
 
   return (
     <>
-      {/* Botón flotante sólido (sin degradados genéricos) */}
+      {/* Botón flotante animado con llamada de atención sutil */}
       {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-bold text-sm px-4 sm:px-5 py-3 rounded-lg shadow-lg hover:shadow-xl border border-[#142c68] transition-colors cursor-pointer"
-          aria-label="Abrir Asistente IA"
-        >
-          <Sparkles className="w-4 h-4 text-amber-300" />
-          <span className="hidden sm:inline">Asistente IA</span>
-          <span className="sm:hidden">Ayuda IA</span>
-        </button>
+        <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 bg-white dark:bg-[#14171d] text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 text-xs font-bold px-3 py-1.5 rounded-lg shadow-md hover:border-[#1b3b8a] transition-colors cursor-pointer animate-dossil-float"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            ¿Te ayudo a elegir?
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="dossil-shimmer-btn relative inline-flex items-center gap-2.5 bg-[#1b3b8a] hover:bg-[#142c68] text-white font-extrabold text-sm px-4 sm:px-5 py-3 rounded-xl shadow-xl border border-[#142c68] transition-colors cursor-pointer"
+            aria-label="Abrir Asistente IA"
+          >
+            <span className="relative flex h-5 w-5 items-center justify-center">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-300/60 animate-dossil-ring" />
+              <Sparkles className="w-4 h-4 text-amber-300 relative z-10 animate-dossil-float" />
+            </span>
+            <span className="hidden sm:inline">Asistente IA</span>
+            <span className="sm:hidden">Ayuda IA</span>
+          </button>
+        </div>
       )}
 
       {/* Ventana de chat */}
