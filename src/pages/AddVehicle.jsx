@@ -5,6 +5,8 @@ import { CheckCircle2, ChevronRight, UploadCloud, Loader2, ArrowLeft, ArrowRight
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import { CATEGORIAS, TIPOS_VEHICULO, MARCAS_MODELOS } from '../data/catalog';
+import { EQUIPMENT_GROUPS, sanitizeEquipamiento } from '../config/equipmentOptions';
+import { SlidersHorizontal } from 'lucide-react';
 
 const ETIQUETAS_SUGERIDAS = [
   '0 KM',
@@ -76,6 +78,7 @@ export default function AddVehicle() {
     comercial: { tituloPublicacion: '', descripcion: '', precio: '', masIva: false },
     publicaciones: { webNativa: '', mercadoLibre: '', autosUsados: '', fbMarketplace: '' },
     etiquetas: [],
+    equipamiento: [],
     destacado: false
   });
 
@@ -123,6 +126,10 @@ export default function AddVehicle() {
             fbMarketplace: vehiculoExistente.publicaciones?.fbMarketplace || ''
           },
           etiquetas: Array.isArray(vehiculoExistente.etiquetas) ? vehiculoExistente.etiquetas : [],
+          equipamiento: sanitizeEquipamiento([
+            ...(Array.isArray(vehiculoExistente.equipamiento) ? vehiculoExistente.equipamiento : []),
+            ...(vehiculoExistente.fichaTecnica?.tieneEquipoFrio ? ['equipo_frio'] : []),
+          ]),
           destacado: Boolean(vehiculoExistente.destacado)
         });
 
@@ -694,17 +701,24 @@ export default function AddVehicle() {
                       <input
                         type="checkbox"
                         checked={Boolean(formData.fichaTecnica.tieneEquipoFrio)}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            fichaTecnica: {
-                              ...prev.fichaTecnica,
-                              tieneEquipoFrio: e.target.checked,
-                              marcaEquipoFrio: e.target.checked ? prev.fichaTecnica.marcaEquipoFrio : '',
-                              temperaturaFrio: e.target.checked ? prev.fichaTecnica.temperaturaFrio : '',
-                            },
-                          }))
-                        }
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setFormData((prev) => {
+                            const nextEquip = checked
+                              ? sanitizeEquipamiento([...(prev.equipamiento || []), 'equipo_frio'])
+                              : (prev.equipamiento || []).filter((k) => k !== 'equipo_frio');
+                            return {
+                              ...prev,
+                              equipamiento: nextEquip,
+                              fichaTecnica: {
+                                ...prev.fichaTecnica,
+                                tieneEquipoFrio: checked,
+                                marcaEquipoFrio: checked ? prev.fichaTecnica.marcaEquipoFrio : '',
+                                temperaturaFrio: checked ? prev.fichaTecnica.temperaturaFrio : '',
+                              },
+                            };
+                          });
+                        }}
                         className="sr-only"
                       />
                       <div className={`block w-14 h-8 rounded-full transition-colors ${formData.fichaTecnica.tieneEquipoFrio ? 'bg-sky-500' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
@@ -750,6 +764,88 @@ export default function AddVehicle() {
                       </div>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* Switches de Equipamiento y Características */}
+              <div className="mt-10 pt-8 border-t border-gray-200 dark:border-gray-700">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                    <SlidersHorizontal className="w-5 h-5 text-[#1b3b8a] dark:text-blue-400" />
+                    Equipamiento y Características
+                  </h2>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 tabular-nums">
+                    {(formData.equipamiento || []).length} seleccionados
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-5">
+                  Activa las características del vehículo. Se mostrarán en la ficha técnica y ayudarán al <strong>Asistente IA</strong> a recomendarlo.
+                </p>
+
+                <div className="space-y-5">
+                  {EQUIPMENT_GROUPS.map((group) => (
+                    <div key={group.key}>
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2.5">
+                        {group.title}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {group.items.map((item) => {
+                          const isOn = (formData.equipamiento || []).includes(item.key);
+                          const handleToggleEquip = () => {
+                            setFormData((prev) => {
+                              const current = Array.isArray(prev.equipamiento) ? prev.equipamiento : [];
+                              const nextChecked = !current.includes(item.key);
+                              const nextEquip = nextChecked
+                                ? sanitizeEquipamiento([...current, item.key])
+                                : current.filter((k) => k !== item.key);
+                              const nextFicha = item.syncFrio
+                                ? {
+                                    ...prev.fichaTecnica,
+                                    tieneEquipoFrio: nextChecked,
+                                    marcaEquipoFrio: nextChecked ? prev.fichaTecnica.marcaEquipoFrio : '',
+                                    temperaturaFrio: nextChecked ? prev.fichaTecnica.temperaturaFrio : '',
+                                  }
+                                : prev.fichaTecnica;
+                              return { ...prev, equipamiento: nextEquip, fichaTecnica: nextFicha };
+                            });
+                          };
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              role="switch"
+                              aria-checked={isOn}
+                              onClick={handleToggleEquip}
+                              className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                                isOn
+                                  ? 'bg-[#1b3b8a]/8 dark:bg-[#1b3b8a]/25 border-[#1b3b8a] dark:border-blue-500'
+                                  : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 hover:border-zinc-400'
+                              }`}
+                            >
+                              <span
+                                className={`text-xs sm:text-sm font-semibold leading-tight ${
+                                  isOn ? 'text-[#1b3b8a] dark:text-blue-200' : 'text-zinc-700 dark:text-zinc-300'
+                                }`}
+                              >
+                                {item.label}
+                              </span>
+                              <span
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                                  isOn ? 'bg-[#1b3b8a]' : 'bg-zinc-300 dark:bg-zinc-600'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                    isOn ? 'translate-x-4.5' : 'translate-x-0.5'
+                                  }`}
+                                />
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 

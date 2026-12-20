@@ -27,12 +27,14 @@ import {
   BadgeCheck,
   RotateCcw,
   Palette,
+  CheckCircle2,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSalesStore } from '../store/useSalesStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
+import { EQUIPMENT_GROUPS } from '../config/equipmentOptions';
 import ChileanPlate from '../components/ChileanPlate';
 import MarkSoldModal from '../components/MarkSoldModal';
 
@@ -340,6 +342,49 @@ export default function VehicleDetail() {
               </p>
             </div>
           )}
+
+          {/* Equipamiento y Características */}
+          {(() => {
+            const activeKeys = new Set([
+              ...(Array.isArray(vehiculo.equipamiento) ? vehiculo.equipamiento : []),
+              ...(vehiculo.fichaTecnica?.tieneEquipoFrio ? ['equipo_frio'] : []),
+            ]);
+            if (activeKeys.size === 0) return null;
+            const visibleGroups = EQUIPMENT_GROUPS.map((g) => ({
+              ...g,
+              items: g.items.filter((i) => activeKeys.has(i.key)),
+            })).filter((g) => g.items.length > 0);
+            if (visibleGroups.length === 0) return null;
+
+            return (
+              <div className="bg-white dark:bg-[#14171d] rounded-xl shadow-xs border border-zinc-200 dark:border-zinc-800 p-5 sm:p-6 transition-colors">
+                <h3 className="font-extrabold text-base sm:text-lg flex items-center gap-2 text-zinc-900 dark:text-white border-b border-zinc-100 dark:border-zinc-800 pb-3 mb-4">
+                  <CheckCircle2 className="w-5 h-5 text-[#1b3b8a] dark:text-blue-400" />
+                  Equipamiento y Características
+                </h3>
+                <div className="space-y-4">
+                  {visibleGroups.map((group) => (
+                    <div key={group.key}>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
+                        {group.title}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {group.items.map((item) => (
+                          <div
+                            key={item.key}
+                            className="inline-flex items-center gap-2 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-200"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>{item.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Columna Derecha: Información */}

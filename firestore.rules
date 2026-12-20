@@ -34,6 +34,7 @@ service cloud.firestore {
     //   - publicaciones: map | null (optional, keys: webNativa, mercadoLibre, autosUsados, fbMarketplace; each string <= 2000 chars or null)
     //   - fotos: list (optional, <= 100 items)
     //   - etiquetas: list (optional, <= 10 items, each string <= 40 chars)
+    //   - equipamiento: list (optional, <= 40 items, string keys for vehicle features/equipment)
     //   - documento: string | null (optional, <= 2000 chars)
     //   - pagoPublicacion: bool (optional)
     //   - destacado: bool (optional)
@@ -346,6 +347,7 @@ service cloud.firestore {
         'publicaciones',
         'fotos',
         'etiquetas',
+        'equipamiento',
         'documento',
         'pagoPublicacion',
         'destacado',
@@ -468,6 +470,7 @@ service cloud.firestore {
         && (!('publicaciones' in data) || data.publicaciones == null || isValidPublicacionesMap(data.publicaciones))
         && (!('fotos' in data) || isValidFotosList(data.fotos))
         && (!('etiquetas' in data) || isValidEtiquetasList(data.etiquetas))
+        && (!('equipamiento' in data) || (data.equipamiento is list && data.equipamiento.size() <= 40 && (data.equipamiento.size() == 0 || (data.equipamiento[0] is string && data.equipamiento[0].size() <= 60))))
         && isValidOptionalNullableString(data, 'documento', 2000)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)
         && (!('destacado' in data) || data.destacado is bool)
@@ -489,6 +492,7 @@ service cloud.firestore {
         && (!('publicaciones' in data) || data.publicaciones == null || data.publicaciones is map)
         && (!('fotos' in data) || (data.fotos is list && data.fotos.size() <= 200))
         && (!('etiquetas' in data) || (data.etiquetas is list && data.etiquetas.size() <= 20))
+        && (!('equipamiento' in data) || (data.equipamiento is list && data.equipamiento.size() <= 60))
         && (!('documento' in data) || data.documento == null || data.documento is string)
         && (!('destacado' in data) || data.destacado is bool)
         && (!('pagoPublicacion' in data) || data.pagoPublicacion is bool)

@@ -23,6 +23,7 @@ import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useSalesStore } from '../store/useSalesStore';
 import { useSettingsStore, buildVehicleWhatsAppUrl } from '../store/useSettingsStore';
+import { getEquipmentShort } from '../config/equipmentOptions';
 import ChileanPlate from './ChileanPlate';
 import MarkSoldModal from './MarkSoldModal';
 
@@ -105,6 +106,9 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
     'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=800';
 
   const etiquetas = Array.isArray(vehiculo.etiquetas) ? vehiculo.etiquetas.filter(Boolean) : [];
+  const equipamientoChips = (Array.isArray(vehiculo.equipamiento) ? vehiculo.equipamiento : [])
+    .filter((k) => k && k !== 'equipo_frio')
+    .slice(0, 3);
   const marca = vehiculo.fichaTecnica?.marca || '';
   const modelo = vehiculo.fichaTecnica?.modelo || '';
   const version = vehiculo.fichaTecnica?.version || '';
@@ -212,6 +216,14 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
                   {temperaturaFrio ? ` ${temperaturaFrio}` : ''}
                 </span>
               )}
+              {equipamientoChips.map((eqKey) => (
+                <span
+                  key={eqKey}
+                  className="inline-flex items-center bg-[#1b3b8a]/8 dark:bg-blue-950/40 text-[#1b3b8a] dark:text-blue-300 border border-[#1b3b8a]/15 dark:border-blue-800/50 px-2 py-1 rounded-md font-semibold"
+                >
+                  {getEquipmentShort(eqKey)}
+                </span>
+              ))}
               <span className="inline-flex items-center gap-1 text-zinc-400 dark:text-zinc-500 px-1.5 py-1 font-medium tabular-nums">
                 <Eye className="w-3 h-3" />
                 {visitas.toLocaleString('es-CL')}

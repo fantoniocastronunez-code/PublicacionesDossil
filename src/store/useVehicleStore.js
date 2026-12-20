@@ -4,6 +4,7 @@ import { collection, getDocs, addDoc, doc, updateDoc, serverTimestamp, writeBatc
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getFechaMillis } from '../utils/dateUtils';
+import { sanitizeEquipamiento } from '../config/equipmentOptions';
 
 const sanitizeEtiquetas = (tags) => {
   if (!Array.isArray(tags)) return [];
@@ -77,6 +78,7 @@ export const useVehicleStore = create((set, get) => ({
         fotos: urlsFotos,
         documento: urlDocumento,
         etiquetas: sanitizeEtiquetas(nuevoVehiculo.etiquetas),
+        equipamiento: sanitizeEquipamiento(nuevoVehiculo.equipamiento),
         destacado: Boolean(nuevoVehiculo.destacado),
         fechaIngreso: serverTimestamp()
       };
@@ -188,6 +190,7 @@ export const useVehicleStore = create((set, get) => ({
         fotos: urlsFotos,
         documento: urlDocumento,
         etiquetas: sanitizeEtiquetas(datosActualizados.etiquetas),
+        equipamiento: sanitizeEquipamiento(datosActualizados.equipamiento),
         destacado: Boolean(datosActualizados.destacado),
       };
       

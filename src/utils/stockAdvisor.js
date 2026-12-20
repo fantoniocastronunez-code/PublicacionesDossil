@@ -1,3 +1,5 @@
+import { getEquipmentLabel } from '../config/equipmentOptions';
+
 /**
  * Motor inteligente de recomendación sobre el stock en vivo de Dossil Automotriz.
  * Funciona de forma inmediata en el cliente (sin requerir API Key) y también sirve
@@ -238,11 +240,14 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     const desc = v.comercial?.descripcion || '';
     const titulo = v.comercial?.tituloPublicacion || '';
     const tags = Array.isArray(v.etiquetas) ? v.etiquetas.join(' ') : '';
+    const equipamientoTexto = Array.isArray(v.equipamiento)
+      ? v.equipamiento.map((k) => getEquipmentLabel(k)).join(' ')
+      : '';
     const price = Number(v.comercial?.precio) || 0;
     const year = Number(v.fichaTecnica?.anio) || 0;
     const km = Number(v.fichaTecnica?.kilometraje) || 0;
 
-    const fullDoc = normalize(`${marca} ${modelo} ${version} ${color} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${marcaEquipoFrio} ${temperaturaFrio} ${structPallets ? `${structPallets} pallets` : ''} ${categoria} ${titulo} ${desc} ${tags}`);
+    const fullDoc = normalize(`${marca} ${modelo} ${version} ${color} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${marcaEquipoFrio} ${temperaturaFrio} ${structPallets ? `${structPallets} pallets` : ''} ${categoria} ${titulo} ${desc} ${tags} ${equipamientoTexto}`);
     const docCap = extractCapacity(`${medidasCarroceria} ${titulo} ${desc}`);
     const effectiveKg = structCargaKg || docCap.kg;
     const effectivePallets = structPallets || docCap.pallets;
