@@ -141,6 +141,7 @@ export default function GenerateSale() {
     color: '',
     anio: '',
     numeroMotor: '',
+    vin: '',
     pesoBruto: '',
     ejes: '',
     potenciaMotor: '',
@@ -192,6 +193,7 @@ export default function GenerateSale() {
       color: prev.color || ft.color || '',
       anio: prev.anio || (ft.anio ? String(ft.anio) : ''),
       numeroMotor: prev.numeroMotor || ft.numeroMotor || '',
+      vin: prev.vin || ft.vin || '',
       tipoCarroceria: prev.tipoCarroceria || ft.tipoCarroceria || '',
       patente: prev.patente || (vehiculo.patente ? String(vehiculo.patente).toUpperCase() : ''),
       precio: prev.precio || rawPrecio,
@@ -488,7 +490,7 @@ export default function GenerateSale() {
                     form.tipoContrato === 'liviano' ? 'text-blue-100' : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  6 campos básicos (auto, SUV, camioneta)
+                  7 campos básicos (auto, SUV, camioneta)
                 </span>
               </div>
             </button>
@@ -509,7 +511,7 @@ export default function GenerateSale() {
                     form.tipoContrato === 'pesado' ? 'text-blue-100' : 'text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
-                  11 campos (+ peso, ejes, potencia, tracción, carrocería)
+                  12 campos (+ peso, ejes, potencia, tracción, carrocería)
                 </span>
               </div>
             </button>
@@ -833,7 +835,7 @@ export default function GenerateSale() {
                 3. Individualización del vehículo
               </h2>
               <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-                {form.tipoContrato === 'pesado' ? 'Formato Pesado (11 campos)' : 'Formato Liviano (6 campos)'}
+                {form.tipoContrato === 'pesado' ? 'Formato Pesado (12 campos)' : 'Formato Liviano (7 campos)'}
               </span>
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
@@ -899,13 +901,23 @@ export default function GenerateSale() {
                   className={`${inputClass} font-mono uppercase`}
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className={labelClass}>Número de motor</label>
                 <input
                   type="text"
                   value={form.numeroMotor}
                   onChange={handleChange('numeroMotor')}
                   className={`${inputClass} font-mono`}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Número de chasis (VIN)</label>
+                <input
+                  type="text"
+                  value={form.vin}
+                  onChange={(e) => setForm((prev) => ({ ...prev, vin: e.target.value.toUpperCase() }))}
+                  placeholder="Ej: 8AFBR01K2RJ406473"
+                  className={`${inputClass} font-mono uppercase`}
                 />
               </div>
               {form.tipoContrato === 'pesado' && (

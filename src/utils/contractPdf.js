@@ -74,6 +74,7 @@ export function buildContractData(form, company) {
     { label: 'Color', value: valOrBlank(form.color) },
     { label: 'Año de Fabricación', value: valOrBlank(form.anio) },
     { label: 'Número de motor', value: valOrBlank(form.numeroMotor) },
+    { label: 'Número de chasis (VIN)', value: valOrBlank(form.vin) },
   ];
 
   const vehiculoItemsPesado = [
