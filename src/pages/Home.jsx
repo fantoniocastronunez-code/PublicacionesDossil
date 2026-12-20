@@ -28,6 +28,92 @@ import * as htmlToImage from 'html-to-image';
 import { getFechaMillis } from '../utils/dateUtils';
 import { SUPER_ADMIN_EMAIL } from '../config/permissions';
 
+const ACRONYMS_UPPER = new Set([
+  'suv',
+  'ram',
+  'kia',
+  'mg',
+  'bmw',
+  'jac',
+  'jmc',
+  'gmc',
+  'vw',
+  'byd',
+  'dfsk',
+  'faw',
+  'man',
+  'daf',
+  'zx',
+  'maxus',
+]);
+
+function normalizeFilterKey(raw = '') {
+  return String(raw)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function toPrettyLabel(raw = '') {
+  const clean = String(raw).trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const key = normalizeFilterKey(clean);
+  if (key === 'mercedes benz') return 'Mercedes-Benz';
+  if (key === 'citroen') return 'Citroën';
+  if (key === 'camion') return 'Camión';
+  if (key === 'furgon') return 'Furgón';
+  if (key === 'furgon liviano') return 'Furgón Liviano';
+  if (key === 'grua') return 'Grúa';
+  if (key === 'tractocamion' || key === 'tracto camion') return 'Tractocamión';
+  if (ACRONYMS_UPPER.has(key) && key !== 'maxus') return key.toUpperCase();
+  if (key === 'maxus') return 'Maxus';
+
+  const isAllUpper = clean === clean.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(clean);
+  const isAllLower = clean === clean.toLowerCase() && /[a-záéíóúñ]/.test(clean);
+  if (!isAllUpper && !isAllLower) return clean;
+
+  return clean
+    .toLowerCase()
+    .split(/(\s+|-)/)
+    .map((part) => {
+      if (!part.trim() || part === '-') return part;
+      const pk = normalizeFilterKey(part);
+      if (ACRONYMS_UPPER.has(pk) && pk !== 'maxus') return pk.toUpperCase();
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join('');
+}
+
+function buildUnifiedOptions(values) {
+  const map = new Map();
+  values.forEach((raw) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return;
+    const key = normalizeFilterKey(clean);
+    if (!key) return;
+    const existing = map.get(key);
+    const hasAccent = /[áéíóúñÁÉÍÓÚÑ]/.test(clean);
+    const isMixedCase = clean !== clean.toUpperCase() && clean !== clean.toLowerCase();
+    const pretty = toPrettyLabel(clean);
+
+    if (!existing) {
+      map.set(key, { key, label: pretty, count: 1, hasAccent, isMixedCase });
+    } else {
+      existing.count += 1;
+      // Preferir etiqueta con formato más limpio (tildes / mayúsculas y minúsculas)
+      if ((hasAccent && !existing.hasAccent) || (isMixedCase && !existing.isMixedCase && !existing.hasAccent)) {
+        existing.label = toPrettyLabel(clean);
+        existing.hasAccent = hasAccent;
+        existing.isMixedCase = isMixedCase;
+      }
+    }
+  });
+  return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label, 'es'));
+}
+
 export default function Home() {
   const { vehiculos, fetchVehiculos, loading, deleteMultipleVehiculos } = useVehicleStore();
   const { user, authInitialized, isAuthorized, isActive, isSuperAdmin, isPublicPreview, can } = useAuthStore();
@@ -73,10 +159,11 @@ export default function Home() {
     [vehiculos]
   );
 
-  // Filtros laterales estilo Marketplace Pro (multi-selección)
+  // Filtros laterales estilo Marketplace Pro (claves normalizadas para evitar duplicados)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedMarcas, setSelectedMarcas] = useState([]);
-  const [selectedAnios, setSelectedAnios] = useState([]);
+  const [anioMin, setAnioMin] = useState('');
+  const [anioMax, setAnioMax] = useState('');
   const [selectedTipos, setSelectedTipos] = useState([]);
   const [onlyEquipoFrio, setOnlyEquipoFrio] = useState(false);
   const [precioMin, setPrecioMin] = useState('');
@@ -99,35 +186,35 @@ export default function Home() {
     setter((prev) => (prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]));
   };
 
-  // Opciones dinámicas de filtros basadas en el stock real
-  const { marcasDisponibles, aniosDisponibles, tiposDisponibles, hasColdVehicles } = useMemo(() => {
+  // Opciones dinámicas de filtros unificadas (sin duplicados por mayúsculas, tildes o guiones)
+  const { marcasDisponibles, tiposDisponibles, hasColdVehicles, minYearStock, maxYearStock } = useMemo(() => {
     const pool = isStaff ? vehiculos : vehiculos.filter((v) => !v.vendido);
-    const marcas = new Set();
-    const anios = new Set();
-    const tipos = new Set();
+    const marcasRaw = [];
+    const tiposRaw = [];
+    const years = [];
     let cold = false;
 
     pool.forEach((v) => {
-      const marca = v.fichaTecnica?.marca?.trim();
-      const anio = v.fichaTecnica?.anio ? String(v.fichaTecnica.anio).trim() : '';
-      const tipo = v.fichaTecnica?.tipoVehiculo?.trim();
-      if (marca) marcas.add(marca);
-      if (anio) anios.add(anio);
-      if (tipo) tipos.add(tipo);
+      if (v.fichaTecnica?.marca) marcasRaw.push(v.fichaTecnica.marca);
+      if (v.fichaTecnica?.tipoVehiculo) tiposRaw.push(v.fichaTecnica.tipoVehiculo);
+      const y = Number(v.fichaTecnica?.anio);
+      if (Number.isFinite(y) && y >= 1950 && y <= 2035) years.push(y);
       if (v.fichaTecnica?.tieneEquipoFrio) cold = true;
     });
 
     return {
-      marcasDisponibles: Array.from(marcas).sort((a, b) => a.localeCompare(b, 'es')),
-      aniosDisponibles: Array.from(anios).sort((a, b) => Number(b) - Number(a)),
-      tiposDisponibles: Array.from(tipos).sort((a, b) => a.localeCompare(b, 'es')),
+      marcasDisponibles: buildUnifiedOptions(marcasRaw),
+      tiposDisponibles: buildUnifiedOptions(tiposRaw),
       hasColdVehicles: cold,
+      minYearStock: years.length ? Math.min(...years) : null,
+      maxYearStock: years.length ? Math.max(...years) : null,
     };
   }, [vehiculos, isStaff]);
 
   const activeFilterCount =
     selectedMarcas.length +
-    selectedAnios.length +
+    (anioMin ? 1 : 0) +
+    (anioMax ? 1 : 0) +
     selectedTipos.length +
     (onlyEquipoFrio ? 1 : 0) +
     (precioMin ? 1 : 0) +
@@ -135,7 +222,8 @@ export default function Home() {
 
   const clearFilters = () => {
     setSelectedMarcas([]);
-    setSelectedAnios([]);
+    setAnioMin('');
+    setAnioMax('');
     setSelectedTipos([]);
     setOnlyEquipoFrio(false);
     setPrecioMin('');
@@ -247,6 +335,8 @@ export default function Home() {
 
   const minPriceNum = precioMin ? Number(String(precioMin).replace(/[^\d]/g, '')) : null;
   const maxPriceNum = precioMax ? Number(String(precioMax).replace(/[^\d]/g, '')) : null;
+  const minYearNum = anioMin ? Number(String(anioMin).replace(/[^\d]/g, '')) : null;
+  const maxYearNum = anioMax ? Number(String(anioMax).replace(/[^\d]/g, '')) : null;
 
   const filteredVehiculos = vehiculos.filter((v) => {
     const q = searchTerm.trim().toLowerCase();
@@ -262,14 +352,15 @@ export default function Home() {
       (v.fichaTecnica?.tipoCarroceria || '').toLowerCase().includes(q) ||
       (v.comercial?.tituloPublicacion || '').toLowerCase().includes(q);
 
-    const vMarca = (v.fichaTecnica?.marca || '').trim();
-    const vAnio = String(v.fichaTecnica?.anio || '').trim();
-    const vTipo = (v.fichaTecnica?.tipoVehiculo || '').trim();
+    const vMarcaKey = normalizeFilterKey(v.fichaTecnica?.marca || '');
+    const vAnioNum = Number(v.fichaTecnica?.anio) || 0;
+    const vTipoKey = normalizeFilterKey(v.fichaTecnica?.tipoVehiculo || '');
     const vPrecio = Number(v.comercial?.precio) || 0;
 
-    const matchesMarca = selectedMarcas.length === 0 || selectedMarcas.includes(vMarca);
-    const matchesAnio = selectedAnios.length === 0 || selectedAnios.includes(vAnio);
-    const matchesTipo = selectedTipos.length === 0 || selectedTipos.includes(vTipo);
+    const matchesMarca = selectedMarcas.length === 0 || selectedMarcas.includes(vMarcaKey);
+    const matchesAnioMin = minYearNum === null || (vAnioNum > 0 && vAnioNum >= minYearNum);
+    const matchesAnioMax = maxYearNum === null || (vAnioNum > 0 && vAnioNum <= maxYearNum);
+    const matchesTipo = selectedTipos.length === 0 || selectedTipos.includes(vTipoKey);
     const matchesFrio = !onlyEquipoFrio || Boolean(v.fichaTecnica?.tieneEquipoFrio);
     const matchesMin = minPriceNum === null || (vPrecio > 0 && vPrecio >= minPriceNum);
     const matchesMax = maxPriceNum === null || (vPrecio > 0 && vPrecio <= maxPriceNum);
@@ -290,7 +381,8 @@ export default function Home() {
     return (
       matchesSearch &&
       matchesMarca &&
-      matchesAnio &&
+      matchesAnioMin &&
+      matchesAnioMax &&
       matchesTipo &&
       matchesFrio &&
       matchesMin &&
@@ -354,25 +446,28 @@ export default function Home() {
         </div>
       )}
 
-      {/* Marca */}
+      {/* Marca (unificada sin duplicados) */}
       {marcasDisponibles.length > 0 && (
         <div>
           <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Marca</p>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 max-h-40 overflow-y-auto pr-1">
-            {marcasDisponibles.map((marca) => {
-              const checked = selectedMarcas.includes(marca);
+          <div className="grid grid-cols-1 gap-y-1.5 max-h-48 overflow-y-auto pr-1">
+            {marcasDisponibles.map((opt) => {
+              const checked = selectedMarcas.includes(opt.key);
               return (
                 <label
-                  key={marca}
-                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer truncate"
+                  key={opt.key}
+                  className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleInList(setSelectedMarcas, marca)}
-                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
-                  />
-                  <span className="truncate" title={marca}>{marca}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleInList(setSelectedMarcas, opt.key)}
+                      className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+                    />
+                    <span className="truncate font-medium" title={opt.label}>{opt.label}</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-zinc-400 tabular-nums shrink-0">{opt.count}</span>
                 </label>
               );
             })}
@@ -380,51 +475,53 @@ export default function Home() {
         </div>
       )}
 
-      {/* Año */}
-      {aniosDisponibles.length > 0 && (
-        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
-          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Año</p>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 max-h-32 overflow-y-auto pr-1">
-            {aniosDisponibles.map((anio) => {
-              const checked = selectedAnios.includes(anio);
-              return (
-                <label
-                  key={anio}
-                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer tabular-nums"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleInList(setSelectedAnios, anio)}
-                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
-                  />
-                  <span>{anio}</span>
-                </label>
-              );
-            })}
-          </div>
+      {/* Año (Desde / Hasta) */}
+      <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+        <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Año</p>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            value={anioMin}
+            onChange={(e) => setAnioMin(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+            placeholder={minYearStock ? `Desde ${minYearStock}` : 'Desde'}
+            className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-white outline-none focus:border-[#1b3b8a] tabular-nums"
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            value={anioMax}
+            onChange={(e) => setAnioMax(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+            placeholder={maxYearStock ? `Hasta ${maxYearStock}` : 'Hasta'}
+            className="w-full rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-white outline-none focus:border-[#1b3b8a] tabular-nums"
+          />
         </div>
-      )}
+      </div>
 
-      {/* Tipo de Vehículo */}
+      {/* Tipo de Vehículo (unificado sin duplicados) */}
       {tiposDisponibles.length > 0 && (
         <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
           <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-2">Tipo de Vehículo</p>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-            {tiposDisponibles.map((tipo) => {
-              const checked = selectedTipos.includes(tipo);
+          <div className="grid grid-cols-1 gap-y-1.5">
+            {tiposDisponibles.map((opt) => {
+              const checked = selectedTipos.includes(opt.key);
               return (
                 <label
-                  key={tipo}
-                  className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer truncate"
+                  key={opt.key}
+                  className="flex items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleInList(setSelectedTipos, tipo)}
-                    className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
-                  />
-                  <span className="truncate" title={tipo}>{tipo}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleInList(setSelectedTipos, opt.key)}
+                      className="w-3.5 h-3.5 rounded border-zinc-300 text-[#1b3b8a] focus:ring-[#1b3b8a] cursor-pointer shrink-0"
+                    />
+                    <span className="truncate font-medium" title={opt.label}>{opt.label}</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-zinc-400 tabular-nums shrink-0">{opt.count}</span>
                 </label>
               );
             })}
