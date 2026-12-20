@@ -13,7 +13,7 @@ import {
   writeBatch,
   increment,
 } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { v4 as uuidv4 } from 'uuid';
 import { getFechaMillis } from '../utils/dateUtils';
 import { sanitizeEquipamiento } from '../config/equipmentOptions';
@@ -28,6 +28,49 @@ const sanitizeEtiquetas = (tags) => {
     .filter(Boolean)
     .slice(0, 10);
 };
+
+/**
+ * Extrae el path interno de Firebase Storage desde una download URL y la elimina de forma segura.
+ * Ignora URLs externas o archivos que ya fueron borrados.
+ */
+function extractStoragePath(url) {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    const parsed = new URL(url);
+    if (!parsed.hostname.includes('firebasestorage.googleapis.com')) return null;
+    const match = parsed.pathname.match(/\/o\/([^?]+)/);
+    if (!match?.[1]) return null;
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+async function deleteStorageUrls(urls = []) {
+  const uniquePaths = Array.from(
+    new Set(urls.map((u) => extractStoragePath(u)).filter(Boolean))
+  );
+  if (uniquePaths.length === 0) return { deleted: 0, failed: 0 };
+
+  let deleted = 0;
+  let failed = 0;
+  await Promise.all(
+    uniquePaths.map(async (path) => {
+      try {
+        await deleteObject(ref(storage, path));
+        deleted += 1;
+      } catch (err) {
+        if (err?.code === 'storage/object-not-found') {
+          deleted += 1;
+        } else {
+          console.warn('No se pudo eliminar archivo de Storage:', path, err?.code || err?.message);
+          failed += 1;
+        }
+      }
+    })
+  );
+  return { deleted, failed };
+}
 
 const withTimeout = (promise, ms = 15000) => {
   return Promise.race([
@@ -288,12 +331,27 @@ export const useVehicleStore = create((set, get) => ({
   deleteMultipleVehiculos: async (idsArray) => {
     set({ loading: true, error: null });
     try {
+      const currentList = get().vehiculos;
+      const urlsToDelete = [];
+      for (const id of idsArray) {
+        const v = currentList.find((item) => item.id === id);
+        if (v) {
+          if (Array.isArray(v.fotos)) urlsToDelete.push(...v.fotos);
+          if (v.documento) urlsToDelete.push(v.documento);
+        }
+      }
+
       const batch = writeBatch(db);
       for (const id of idsArray) {
         batch.delete(doc(db, 'vehiculos', id, 'privado', 'datos'));
         batch.delete(doc(db, 'vehiculos', id));
       }
       await withTimeout(batch.commit());
+
+      // Elimina fotos y PDFs asociados en Storage para no dejar archivos huérfanos
+      if (urlsToDelete.length > 0) {
+        await deleteStorageUrls(urlsToDelete);
+      }
 
       set((state) => ({
         vehiculos: state.vehiculos.filter((v) => !idsArray.includes(v.id)),
@@ -304,6 +362,24 @@ export const useVehicleStore = create((set, get) => ({
       set({ error: error.message, loading: false });
       throw error;
     }
+  },
+
+  liberarFotosVehiculo: async (id) => {
+    if (!id) return { deleted: 0, failed: 0 };
+    const current = get().vehiculos.find((v) => v.id === id);
+    const oldFotos = Array.isArray(current?.fotos) ? current.fotos.filter(Boolean) : [];
+
+    // 1. Vacía el listado de fotos en Firestore conservando todos los demás datos del vehículo
+    await withTimeout(updateDoc(doc(db, 'vehiculos', id), { fotos: [] }));
+
+    // 2. Elimina los archivos de imagen desde Firebase Storage
+    const res = oldFotos.length > 0 ? await deleteStorageUrls(oldFotos) : { deleted: 0, failed: 0 };
+
+    // 3. Actualiza estado local
+    set((state) => ({
+      vehiculos: state.vehiculos.map((v) => (v.id === id ? { ...v, fotos: [] } : v)),
+    }));
+    return res;
   },
 
   updateVehiculo: async (id, datosActualizados, imagenes, documentoPdf) => {
@@ -362,6 +438,17 @@ export const useVehicleStore = create((set, get) => ({
       batch.update(doc(db, 'vehiculos', id), vehiculoPublico);
       batch.set(doc(db, 'vehiculos', id, 'privado', 'datos'), privateData, { merge: true });
       await withTimeout(batch.commit());
+
+      // Si el usuario quitó fotos o el documento PDF, también limpiamos esos archivos de Storage
+      const oldFotos = Array.isArray(currentVehiculo?.fotos) ? currentVehiculo.fotos : [];
+      const removedFotos = oldFotos.filter((url) => url && !urlsFotos.includes(url));
+      const removedUrls = [...removedFotos];
+      if (currentVehiculo?.documento && currentVehiculo.documento !== urlDocumento) {
+        removedUrls.push(currentVehiculo.documento);
+      }
+      if (removedUrls.length > 0) {
+        deleteStorageUrls(removedUrls).catch(() => {});
+      }
 
       const mergedForLocal = {
         ...currentVehiculo,

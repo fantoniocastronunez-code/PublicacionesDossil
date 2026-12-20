@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, BadgeCheck, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useSalesStore } from '../store/useSalesStore';
+import { useVehicleStore } from '../store/useVehicleStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { formatCLPNumber, formatRutDisplay, getTodayISO } from '../utils/numberToWords';
 import { detectContractType } from '../utils/contractType';
@@ -19,6 +20,8 @@ const FORMAS_PAGO = [
 export default function MarkSoldModal({ vehiculo, onClose, onSuccess }) {
   const user = useAuthStore((s) => s.user);
   const { registrarVentaYMarcarVendido, saving } = useSalesStore();
+  const liberarFotosVehiculo = useVehicleStore((s) => s.liberarFotosVehiculo);
+  const hasFotos = Array.isArray(vehiculo?.fotos) && vehiculo.fotos.length > 0;
 
   const initialPrecio = vehiculo?.comercial?.precio
     ? String(vehiculo.comercial.precio).replace(/[^\d]/g, '')
@@ -32,6 +35,7 @@ export default function MarkSoldModal({ vehiculo, onClose, onSuccess }) {
     compradorNombre: '',
     compradorRut: '',
     notas: '',
+    borrarFotos: hasFotos,
   });
 
   if (!vehiculo) return null;
@@ -56,13 +60,24 @@ export default function MarkSoldModal({ vehiculo, onClose, onSuccess }) {
         vendedorEmail: user?.email || '',
       });
 
+      if (form.borrarFotos && hasFotos) {
+        try {
+          await liberarFotosVehiculo(vehiculo.id);
+        } catch (imgErr) {
+          console.warn('Venta registrada, pero no se pudieron borrar algunas fotos:', imgErr);
+        }
+      }
+
       Swal.fire({
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: 'Vehículo marcado como vendido y registrado en el informe',
+        title:
+          form.borrarFotos && hasFotos
+            ? 'Vendido, datos conservados y fotos liberadas de Storage'
+            : 'Vehículo marcado como vendido y registrado en el informe',
         showConfirmButton: false,
-        timer: 3000,
+        timer: 3200,
       });
 
       if (typeof onSuccess === 'function') onSuccess(ventaId);
@@ -228,6 +243,25 @@ export default function MarkSoldModal({ vehiculo, onClose, onSuccess }) {
                 className={inputClass}
               />
             </div>
+
+            {hasFotos && (
+              <label className="sm:col-span-2 flex items-start gap-2.5 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.borrarFotos)}
+                  onChange={(e) => setForm((prev) => ({ ...prev, borrarFotos: e.target.checked }))}
+                  className="mt-0.5 w-4 h-4 rounded border-zinc-300 text-[#dc2626] focus:ring-[#dc2626] cursor-pointer shrink-0"
+                />
+                <div className="text-xs leading-snug">
+                  <span className="font-bold text-zinc-900 dark:text-white block">
+                    Borrar las {vehiculo.fotos.length} fotos para ahorrar almacenamiento
+                  </span>
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    Todos los datos del vehículo y la venta se conservan intactos y se mostrará el ícono de <strong>VENDIDO</strong>.
+                  </span>
+                </div>
+              </label>
+            )}
           </div>
 
           <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2.5">

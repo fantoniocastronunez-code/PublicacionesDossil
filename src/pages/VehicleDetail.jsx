@@ -28,6 +28,7 @@ import {
   RotateCcw,
   Palette,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
@@ -40,7 +41,7 @@ import MarkSoldModal from '../components/MarkSoldModal';
 
 export default function VehicleDetail() {
   const { id } = useParams();
-  const { vehiculos, loading, fetchVehiculos, registrarVisita } = useVehicleStore();
+  const { vehiculos, loading, fetchVehiculos, registrarVisita, liberarFotosVehiculo } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, isPublicPreview, can } = useAuthStore();
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
   const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
@@ -53,9 +54,41 @@ export default function VehicleDetail() {
 
   const vehiculo = vehiculos.find((v) => v.id === id);
   const isSold = vehiculo?.vendido === true;
+  const hasRealFotos = Array.isArray(vehiculo?.fotos) && vehiculo.fotos.length > 0;
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [soldModalOpen, setSoldModalOpen] = useState(false);
+  const [freeingFotos, setFreeingFotos] = useState(false);
+
+  const handleLiberarFotos = async () => {
+    const result = await Swal.fire({
+      title: `¿Borrar las ${vehiculo.fotos.length} fotos de este vehículo vendido?`,
+      text: 'Todos los datos de la ficha técnica y la venta se mantienen intactos; se mostrará el ícono de VENDIDO.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, liberar fotos',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!result.isConfirmed) return;
+    setFreeingFotos(true);
+    try {
+      const res = await liberarFotosVehiculo(vehiculo.id);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `Se liberaron ${res.deleted} archivo(s) de Storage`,
+        showConfirmButton: false,
+        timer: 2500,
+      });
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    } finally {
+      setFreeingFotos(false);
+    }
+  };
 
   const handleRestoreAvailable = async () => {
     const result = await Swal.fire({
@@ -188,14 +221,27 @@ export default function VehicleDetail() {
           <div className="flex flex-wrap gap-2.5">
             {canToggleSold && (
               isSold ? (
-                <button
-                  type="button"
-                  onClick={handleRestoreAvailable}
-                  className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 px-4 py-2 rounded-lg transition-colors font-bold text-sm cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Volver a Disponible</span>
-                </button>
+                <>
+                  {hasRealFotos && canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleLiberarFotos}
+                      disabled={freeingFotos}
+                      className="inline-flex items-center gap-2 bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 px-4 py-2 rounded-lg transition-colors font-bold text-sm cursor-pointer disabled:opacity-60"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>{freeingFotos ? 'Borrando fotos...' : 'Liberar fotos'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRestoreAvailable}
+                    className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 px-4 py-2 rounded-lg transition-colors font-bold text-sm cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Volver a Disponible</span>
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -239,15 +285,29 @@ export default function VehicleDetail() {
         {/* Columna Izquierda: Galería de Fotos */}
         <div className="lg:col-span-2 space-y-4">
           <div className="relative group aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
-            <img
-              src={imagenActual}
-              alt={`${titulo} - Foto ${selectedIndex + 1}`}
-              onClick={() => setLightboxOpen(true)}
-              className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300"
-            />
+            {isSold && !hasRealFotos ? (
+              <div className="w-full h-full bg-[#14171d] flex flex-col items-center justify-center gap-3 text-white select-none p-6 text-center">
+                <div className="w-20 h-20 rounded-full bg-[#dc2626] flex items-center justify-center shadow-lg">
+                  <BadgeCheck className="w-11 h-11 text-white" />
+                </div>
+                <p className="text-2xl sm:text-3xl font-extrabold uppercase tracking-widest text-white">
+                  Vehículo Vendido
+                </p>
+                <p className="text-xs sm:text-sm text-zinc-400 max-w-md">
+                  Las fotografías fueron liberadas para ahorrar almacenamiento. Todos los datos del vehículo se conservan registrados.
+                </p>
+              </div>
+            ) : (
+              <img
+                src={imagenActual}
+                alt={`${titulo} - Foto ${selectedIndex + 1}`}
+                onClick={() => setLightboxOpen(true)}
+                className="w-full h-full object-cover cursor-zoom-in transition-transform duration-300"
+              />
+            )}
 
             {/* Notas importantes en la foto principal */}
-            {selectedIndex === 0 && Array.isArray(vehiculo.etiquetas) && vehiculo.etiquetas.length > 0 && (
+            {!(isSold && !hasRealFotos) && selectedIndex === 0 && Array.isArray(vehiculo.etiquetas) && vehiculo.etiquetas.length > 0 && (
               <div className="absolute top-3 left-3 right-14 flex flex-wrap gap-2 z-10 pointer-events-none">
                 {vehiculo.etiquetas.map((tag) => (
                   <span
@@ -261,15 +321,17 @@ export default function VehicleDetail() {
             )}
 
             {/* Botón ampliar */}
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(true)}
-              className="absolute top-3 right-3 bg-gray-900/70 hover:bg-gray-900/90 text-white p-2 rounded-xl backdrop-blur-sm transition-all opacity-90 hover:opacity-100 cursor-pointer"
-              title="Ver en pantalla completa"
-              aria-label="Ver foto en pantalla completa"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
+            {!(isSold && !hasRealFotos) && (
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="absolute top-3 right-3 bg-gray-900/70 hover:bg-gray-900/90 text-white p-2 rounded-xl backdrop-blur-sm transition-all opacity-90 hover:opacity-100 cursor-pointer"
+                title="Ver en pantalla completa"
+                aria-label="Ver foto en pantalla completa"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            )}
 
             {/* Contador de fotos */}
             {totalFotos > 1 && (

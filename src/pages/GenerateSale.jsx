@@ -100,7 +100,7 @@ const ESTADOS_CONSERVACION = ['perfecto', 'muy bueno', 'bueno', 'regular'];
 
 export default function GenerateSale() {
   const { id } = useParams();
-  const { vehiculos, loading: loadingVehicles, fetchVehiculos } = useVehicleStore();
+  const { vehiculos, loading: loadingVehicles, fetchVehiculos, liberarFotosVehiculo } = useVehicleStore();
   const { isSuperAdmin, profile, user, can } = useAuthStore();
   const { registrarVentaYMarcarVendido, saving: savingSale } = useSalesStore();
   const { company, loaded: companyLoaded, subscribeCompany } = useCompanyStore();
@@ -303,17 +303,23 @@ export default function GenerateSale() {
       return;
     }
 
+    const hasFotos = Array.isArray(vehiculo.fotos) && vehiculo.fotos.length > 0;
     const result = await Swal.fire({
       title: '¿Registrar como Vendido y descargar PDF?',
-      text: 'El vehículo pasará a estado VENDIDO y se agregará automáticamente al Informe de Ventas Mensuales.',
+      text: hasFotos
+        ? 'El vehículo pasará a estado VENDIDO y se agregará al Informe de Ventas Mensuales. Puedes borrar sus fotos para ahorrar almacenamiento manteniendo todos los datos.'
+        : 'El vehículo pasará a estado VENDIDO y se agregará automáticamente al Informe de Ventas Mensuales.',
       icon: 'question',
+      showDenyButton: hasFotos,
       showCancelButton: true,
-      confirmButtonColor: '#1b3b8a',
+      confirmButtonColor: '#dc2626',
+      denyButtonColor: '#1b3b8a',
       cancelButtonColor: '#6b7280',
-      confirmButtonText: 'Sí, registrar venta y descargar',
+      confirmButtonText: hasFotos ? 'Vender, PDF y borrar fotos' : 'Sí, registrar venta y descargar',
+      denyButtonText: 'Vender, PDF y conservar fotos',
       cancelButtonText: 'Cancelar',
     });
-    if (!result.isConfirmed) return;
+    if (result.isDismissed) return;
 
     setGeneratingPdf(true);
     try {
@@ -328,11 +334,21 @@ export default function GenerateSale() {
         notas: form.clausula6Texto ? form.clausula6Texto.slice(0, 300) : 'Registrada desde Contrato PDF',
         vendedorEmail: user?.email || '',
       });
+      if (hasFotos && result.isConfirmed) {
+        try {
+          await liberarFotosVehiculo(vehiculo.id);
+        } catch (imgErr) {
+          console.warn('Venta registrada, pero no se pudieron borrar algunas fotos:', imgErr);
+        }
+      }
       const fileName = generateSaleContractPdf(form, company);
       Swal.fire({
         icon: 'success',
         title: 'Venta registrada y PDF generado',
-        text: `Se descargó ${fileName} y la venta ya aparece en el informe mensual.`,
+        text:
+          hasFotos && result.isConfirmed
+            ? `Se descargó ${fileName}, los datos quedaron guardados y se liberaron las fotos de Storage.`
+            : `Se descargó ${fileName} y la venta ya aparece en el informe mensual.`,
         confirmButtonColor: '#1b3b8a',
       });
     } catch (err) {

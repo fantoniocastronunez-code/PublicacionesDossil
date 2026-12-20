@@ -17,6 +17,7 @@ import {
   FileCheck2,
   BadgeCheck,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
@@ -28,7 +29,7 @@ import ChileanPlate from './ChileanPlate';
 import MarkSoldModal from './MarkSoldModal';
 
 export default function VehicleCard({ vehiculo, selectable = false, isSelected = false, onSelect = () => {} }) {
-  const { togglePagoPublicacion, toggleDestacado } = useVehicleStore();
+  const { togglePagoPublicacion, toggleDestacado, liberarFotosVehiculo } = useVehicleStore();
   const { user, isSuperAdmin, isAuthorized, isActive, isPublicPreview, can } = useAuthStore();
   const whatsappNumber = useSettingsStore((s) => s.whatsappNumber);
   const whatsappMessage = useSettingsStore((s) => s.whatsappMessage);
@@ -40,10 +41,44 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
   const canPublish = isStaff && can('publish');
   const canToggleSold = isStaff && (can('edit') || can('publish') || can('togglePago'));
   const isSold = vehiculo.vendido === true;
+  const hasRealFotos = Array.isArray(vehiculo.fotos) && vehiculo.fotos.length > 0;
   const marcarDisponible = useSalesStore((s) => s.marcarDisponible);
   const [updatingPago, setUpdatingPago] = useState(false);
   const [updatingDestacado, setUpdatingDestacado] = useState(false);
+  const [freeingFotos, setFreeingFotos] = useState(false);
   const [soldModalOpen, setSoldModalOpen] = useState(false);
+
+  const handleLiberarFotos = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const result = await Swal.fire({
+      title: `¿Borrar las ${vehiculo.fotos.length} fotos de este vendido?`,
+      text: 'Todos los datos del vehículo y de la venta se conservan intactos; en su lugar se mostrará el ícono de VENDIDO.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Sí, liberar fotos',
+      cancelButtonText: 'Cancelar',
+    });
+    if (!result.isConfirmed) return;
+    setFreeingFotos(true);
+    try {
+      const res = await liberarFotosVehiculo(vehiculo.id);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `Se liberaron ${res.deleted} archivo(s) de Storage`,
+        showConfirmButton: false,
+        timer: 2500,
+      });
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    } finally {
+      setFreeingFotos(false);
+    }
+  };
 
   const handleRestoreAvailable = async (e) => {
     e.preventDefault();
@@ -356,12 +391,26 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
         </div>
 
         <Link to={`/vehiculo/${vehiculo.id}`} className="block w-full h-full">
-          <img
-            src={imagenPrincipal}
-            alt={tituloStaff}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
+          {isSold && !hasRealFotos ? (
+            <div className="w-full h-full bg-[#14171d] flex flex-col items-center justify-center gap-1.5 text-white select-none">
+              <div className="w-12 h-12 rounded-full bg-[#dc2626] flex items-center justify-center shadow-md">
+                <BadgeCheck className="w-7 h-7 text-white" />
+              </div>
+              <span className="text-sm font-extrabold uppercase tracking-widest text-white">
+                Vendido
+              </span>
+              <span className="text-[10px] font-medium text-zinc-400">
+                Fotos liberadas
+              </span>
+            </div>
+          ) : (
+            <img
+              src={imagenPrincipal}
+              alt={tituloStaff}
+              loading="lazy"
+              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          )}
         </Link>
       </div>
 
@@ -460,15 +509,29 @@ export default function VehicleCard({ vehiculo, selectable = false, isSelected =
             )}
             {canToggleSold &&
               (isSold ? (
-                <button
-                  type="button"
-                  onClick={handleRestoreAvailable}
-                  className="inline-flex items-center justify-center gap-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold px-2.5 py-1.5 rounded-lg transition-colors border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 text-xs cursor-pointer"
-                  title="Volver a dejar disponible en el catálogo"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Disponible</span>
-                </button>
+                <>
+                  {hasRealFotos && canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleLiberarFotos}
+                      disabled={freeingFotos}
+                      className="inline-flex items-center justify-center gap-1 bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-300 font-bold px-2.5 py-1.5 rounded-lg transition-colors border border-amber-200 dark:border-amber-800 hover:bg-amber-100 text-xs cursor-pointer disabled:opacity-60"
+                      title="Borrar las fotos de Storage y conservar todos los datos del vehículo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{freeingFotos ? 'Borrando...' : 'Liberar fotos'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRestoreAvailable}
+                    className="inline-flex items-center justify-center gap-1 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-bold px-2.5 py-1.5 rounded-lg transition-colors border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 text-xs cursor-pointer"
+                    title="Volver a dejar disponible en el catálogo"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Disponible</span>
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"

@@ -1,25 +1,35 @@
 /**
  * Comprime imágenes en el navegador antes de subirlas a Firebase Storage.
- * Reduce drásticamente el consumo de almacenamiento (típicamente 70-85%)
- * y acelera la carga del catálogo sin perder nitidez visual.
+ * Usa WebP por defecto (ahorra ~50-65% adicional frente a JPEG manteniendo nitidez)
+ * y cae automáticamente a JPEG si el navegador no soporta codificación WebP.
  *
  * - Redimensiona manteniendo proporción si excede `maxDimension` (def: 1600px).
- * - Exporta como JPEG calidad 0.82 (o WebP si el original ya es WebP).
- * - Ignora PDFs u otros archivos no-imagen.
+ * - Ignora PDFs u otros archivos no-imagen, GIF (animaciones) y SVG.
  * - Si la compresión falla o el archivo resultante es más pesado, devuelve el original.
  */
-export async function compressImageFile(file, { maxDimension = 1600, quality = 0.82 } = {}) {
+function supportsWebpEncode(canvas) {
+  try {
+    return canvas.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    return false;
+  }
+}
+
+export async function compressImageFile(file, { maxDimension = 1600, quality = 0.8 } = {}) {
   if (!file || typeof file.type !== 'string' || !file.type.startsWith('image/')) {
     return file;
   }
 
-  // No recomprimir GIF (puede perder animación) ni SVG
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
     return file;
   }
 
-  // Si ya es muy liviana (< 220 KB), no vale la pena recomprimirla
-  if (file.size > 0 && file.size < 220 * 1024) {
+  // Si ya es WebP muy liviano (< 110 KB), se deja intacto
+  if (file.type === 'image/webp' && file.size > 0 && file.size < 110 * 1024) {
+    return file;
+  }
+  // Si es otro formato y ya pesa menos de 90 KB, no vale la pena recomprimirlo
+  if (file.size > 0 && file.size < 90 * 1024) {
     return file;
   }
 
@@ -52,8 +62,8 @@ export async function compressImageFile(file, { maxDimension = 1600, quality = 0
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
 
-    // Fondo blanco para PNG transparentes convertidos a JPEG
-    const outputType = file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    const useWebp = supportsWebpEncode(canvas);
+    const outputType = useWebp ? 'image/webp' : 'image/jpeg';
     if (outputType === 'image/jpeg') {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
@@ -66,7 +76,7 @@ export async function compressImageFile(file, { maxDimension = 1600, quality = 0
     }
 
     const baseName = (file.name || 'imagen').replace(/\.[^.]+$/, '');
-    const ext = outputType === 'image/webp' ? 'webp' : 'jpg';
+    const ext = useWebp ? 'webp' : 'jpg';
     return new File([blob], `${baseName}.${ext}`, {
       type: outputType,
       lastModified: Date.now(),
