@@ -29,7 +29,7 @@ service cloud.firestore {
     // Document ID: auto-generated Firestore ID
     // Fields (flexible for existing docs & Excel bulk imports):
     //   - patente: string (optional, <= 30 chars)
-    //   - fichaTecnica: map | null (optional, keys: categoria, tipoVehiculo, marca, modelo, version, anio, kilometraje, vin, numeroMotor, tipoCarroceria, capacidadCarga, cantidadPallets, tieneEquipoFrio, marcaEquipoFrio, temperaturaFrio, medidasCarroceria)
+    //   - fichaTecnica: map | null (optional, keys: categoria, tipoVehiculo, marca, modelo, version, anio, kilometraje, color, vin, numeroMotor, tipoCarroceria, capacidadCarga, cantidadPallets, tieneEquipoFrio, marcaEquipoFrio, temperaturaFrio, medidasCarroceria)
     //   - comercial: map | null (optional, keys: tituloPublicacion, descripcion, precio, masIva)
     //   - publicaciones: map | null (optional, keys: webNativa, mercadoLibre, autosUsados, fbMarketplace; each string <= 2000 chars or null)
     //   - fotos: list (optional, <= 100 items)
@@ -366,6 +366,7 @@ service cloud.firestore {
         'version',
         'anio',
         'kilometraje',
+        'color',
         'vin',
         'numeroMotor',
         'tipoCarroceria',
@@ -385,6 +386,7 @@ service cloud.firestore {
         && isValidOptionalNullableString(ft, 'version', 120)
         && isValidOptionalStringOrNumber(ft, 'anio', 20, 0, 2100)
         && isValidOptionalStringOrNumber(ft, 'kilometraje', 30, 0, 100000000)
+        && isValidOptionalNullableString(ft, 'color', 60)
         && isValidOptionalNullableString(ft, 'vin', 120)
         && isValidOptionalNullableString(ft, 'numeroMotor', 120)
         && isValidOptionalNullableString(ft, 'tipoCarroceria', 120)

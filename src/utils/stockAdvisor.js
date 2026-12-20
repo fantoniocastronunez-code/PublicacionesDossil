@@ -223,6 +223,7 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     const marca = v.fichaTecnica?.marca || '';
     const modelo = v.fichaTecnica?.modelo || '';
     const version = v.fichaTecnica?.version || '';
+    const color = v.fichaTecnica?.color || '';
     const tipo = v.fichaTecnica?.tipoVehiculo || '';
     const tipoCarroceria = v.fichaTecnica?.tipoCarroceria || '';
     const structCargaRaw = v.fichaTecnica?.capacidadCarga || '';
@@ -241,7 +242,7 @@ export function recommendVehiclesLocally(userQuery, vehiculos = []) {
     const year = Number(v.fichaTecnica?.anio) || 0;
     const km = Number(v.fichaTecnica?.kilometraje) || 0;
 
-    const fullDoc = normalize(`${marca} ${modelo} ${version} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${marcaEquipoFrio} ${temperaturaFrio} ${structPallets ? `${structPallets} pallets` : ''} ${categoria} ${titulo} ${desc} ${tags}`);
+    const fullDoc = normalize(`${marca} ${modelo} ${version} ${color} ${tipo} ${tipoCarroceria} ${medidasCarroceria} ${tieneEquipoFrio ? 'equipo de frio refrigerado' : ''} ${marcaEquipoFrio} ${temperaturaFrio} ${structPallets ? `${structPallets} pallets` : ''} ${categoria} ${titulo} ${desc} ${tags}`);
     const docCap = extractCapacity(`${medidasCarroceria} ${titulo} ${desc}`);
     const effectiveKg = structCargaKg || docCap.kg;
     const effectivePallets = structPallets || docCap.pallets;

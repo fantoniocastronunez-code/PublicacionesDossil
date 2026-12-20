@@ -61,6 +61,7 @@ export default function AddVehicle() {
       modelo: '',
       version: '',
       anio: '',
+      color: '',
       kilometraje: '',
       vin: '',
       numeroMotor: '',
@@ -97,6 +98,7 @@ export default function AddVehicle() {
             modelo: vehiculoExistente.fichaTecnica?.modelo || '',
             version: vehiculoExistente.fichaTecnica?.version || '',
             anio: vehiculoExistente.fichaTecnica?.anio || '',
+            color: vehiculoExistente.fichaTecnica?.color || '',
             kilometraje: vehiculoExistente.fichaTecnica?.kilometraje || '',
             vin: vehiculoExistente.fichaTecnica?.vin || '',
             numeroMotor: vehiculoExistente.fichaTecnica?.numeroMotor || '',
@@ -574,6 +576,33 @@ export default function AddVehicle() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Kilometraje (Opcional)</label>
                 <input type="number" name="kilometraje" value={formData.fichaTecnica.kilometraje || ''} onChange={handleFichaChange} className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors" placeholder="Ej: 85000" />
+              </div>
+              <div className="col-span-1 sm:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Color (Opcional)</label>
+                <input
+                  type="text"
+                  name="color"
+                  list="colores-vehiculo-list"
+                  maxLength={60}
+                  value={formData.fichaTecnica.color || ''}
+                  onChange={handleFichaChange}
+                  className="w-full rounded-lg bg-transparent border-gray-300 dark:border-gray-600 ring-1 ring-gray-300 dark:ring-gray-600 px-4 py-2 focus:ring-2 focus:ring-indigo-600 dark:text-white outline-none transition-colors"
+                  placeholder="Ej: Blanco, Gris Plata, Negro..."
+                />
+                <datalist id="colores-vehiculo-list">
+                  <option value="Blanco" />
+                  <option value="Negro" />
+                  <option value="Gris" />
+                  <option value="Gris Plata" />
+                  <option value="Rojo" />
+                  <option value="Azul" />
+                  <option value="Verde" />
+                  <option value="Amarillo" />
+                  <option value="Naranjo" />
+                  <option value="Café" />
+                  <option value="Beige" />
+                  <option value="Burdeo" />
+                </datalist>
               </div>
               <div className="col-span-1 sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">VIN (Opcional)</label>

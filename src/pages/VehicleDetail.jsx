@@ -26,6 +26,7 @@ import {
   FileCheck2,
   BadgeCheck,
   RotateCcw,
+  Palette,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { useVehicleStore } from '../store/useVehicleStore';
@@ -460,6 +461,15 @@ export default function VehicleDetail() {
                   </p>
                   <p className="font-semibold text-gray-900 dark:text-gray-100">
                     {vehiculo.fichaTecnica?.anio || '-'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                    <Palette className="w-4 h-4" /> Color
+                  </p>
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">
+                    {vehiculo.fichaTecnica?.color || '-'}
                   </p>
                 </div>
 

@@ -189,6 +189,7 @@ export default function GenerateSale() {
       tipoVehiculo: prev.tipoVehiculo || ft.tipoVehiculo || '',
       marca: prev.marca || ft.marca || '',
       modelo: prev.modelo || modeloCompleto || ft.modelo || '',
+      color: prev.color || ft.color || '',
       anio: prev.anio || (ft.anio ? String(ft.anio) : ''),
       numeroMotor: prev.numeroMotor || ft.numeroMotor || '',
       tipoCarroceria: prev.tipoCarroceria || ft.tipoCarroceria || '',
