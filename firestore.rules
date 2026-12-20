@@ -86,6 +86,13 @@ service cloud.firestore {
     // Fields:
     //   - whatsappNumber: string (required, digits only, 8..15 chars, e.g. "56963622812")
     //   - whatsappMessage: string (optional, <= 300 chars)
+    //   - direccion: string (optional, <= 200 chars)
+    //   - comuna: string (optional, <= 100 chars)
+    //   - ciudad: string (optional, <= 100 chars)
+    //   - horario: string (optional, <= 200 chars)
+    //   - googleMapsUrl: string (optional, <= 1000 chars)
+    //   - telefonoContacto: string (optional, <= 40 chars)
+    //   - emailContacto: string (optional, <= 160 chars)
     //   - updatedBy: string (optional, <= 200 chars)
     //   - updatedAt: timestamp (optional)
     //
@@ -608,11 +615,23 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidGeneralSettings(data) {
-      return data.keys().hasOnly(['whatsappNumber', 'whatsappMessage', 'updatedBy', 'updatedAt'])
+      return data.keys().hasOnly([
+          'whatsappNumber', 'whatsappMessage',
+          'direccion', 'comuna', 'ciudad', 'horario',
+          'googleMapsUrl', 'telefonoContacto', 'emailContacto',
+          'updatedBy', 'updatedAt'
+        ])
         && data.keys().hasAll(['whatsappNumber'])
         && data.whatsappNumber is string
         && data.whatsappNumber.matches('^\\d{8,15}$')
         && isValidOptionalString(data, 'whatsappMessage', 300)
+        && isValidOptionalString(data, 'direccion', 200)
+        && isValidOptionalString(data, 'comuna', 100)
+        && isValidOptionalString(data, 'ciudad', 100)
+        && isValidOptionalString(data, 'horario', 200)
+        && isValidOptionalString(data, 'googleMapsUrl', 1000)
+        && isValidOptionalString(data, 'telefonoContacto', 40)
+        && isValidOptionalString(data, 'emailContacto', 160)
         && isValidOptionalString(data, 'updatedBy', 200)
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

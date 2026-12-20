@@ -8,6 +8,14 @@ export function cleanWhatsAppNumber(raw = '') {
   return String(raw).replace(/\D/g, '').slice(0, 15);
 }
 
+export function buildGoogleMapsUrl({ direccion = '', comuna = '', ciudad = '', googleMapsUrl = '' } = {}) {
+  const manual = String(googleMapsUrl || '').trim();
+  if (/^https?:\/\//i.test(manual)) return manual;
+  const query = [direccion, comuna, ciudad, 'Chile'].filter((x) => String(x || '').trim()).join(', ');
+  if (!query || query === 'Chile') return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 export function buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMessage }) {
   const digits = cleanWhatsAppNumber(whatsappNumber);
   if (!digits || !vehiculo?.id) return null;
@@ -34,6 +42,13 @@ export function buildVehicleWhatsAppUrl({ vehiculo, whatsappNumber, whatsappMess
 export const useSettingsStore = create((set, get) => ({
   whatsappNumber: '',
   whatsappMessage: 'Hola, me interesa este vehículo:',
+  direccion: '',
+  comuna: '',
+  ciudad: '',
+  horario: '',
+  googleMapsUrl: '',
+  telefonoContacto: '',
+  emailContacto: '',
   loaded: false,
   saving: false,
   error: null,
@@ -54,6 +69,13 @@ export const useSettingsStore = create((set, get) => ({
           set({
             whatsappNumber: cleanWhatsAppNumber(data?.whatsappNumber || ''),
             whatsappMessage: data?.whatsappMessage || 'Hola, me interesa este vehículo:',
+            direccion: data?.direccion || '',
+            comuna: data?.comuna || '',
+            ciudad: data?.ciudad || '',
+            horario: data?.horario || '',
+            googleMapsUrl: data?.googleMapsUrl || '',
+            telefonoContacto: data?.telefonoContacto || '',
+            emailContacto: data?.emailContacto || '',
             loaded: true,
             error: null,
           });
@@ -61,6 +83,13 @@ export const useSettingsStore = create((set, get) => ({
           set({
             whatsappNumber: '',
             whatsappMessage: 'Hola, me interesa este vehículo:',
+            direccion: '',
+            comuna: '',
+            ciudad: '',
+            horario: '',
+            googleMapsUrl: '',
+            telefonoContacto: '',
+            emailContacto: '',
             loaded: true,
             error: null,
           });
@@ -80,26 +109,51 @@ export const useSettingsStore = create((set, get) => ({
     };
   },
 
-  saveWhatsAppSettings: async ({ whatsappNumber, whatsappMessage }) => {
+  saveWhatsAppSettings: async ({
+    whatsappNumber,
+    whatsappMessage,
+    direccion,
+    comuna,
+    ciudad,
+    horario,
+    googleMapsUrl,
+    telefonoContacto,
+    emailContacto,
+    updatedBy,
+  }) => {
     const digits = cleanWhatsAppNumber(whatsappNumber);
     if (!/^\d{8,15}$/.test(digits)) {
       throw new Error('Ingresa un número de WhatsApp válido (incluye código de país, ej: 56963622812).');
     }
+
+    const payload = {
+      whatsappNumber: digits,
+      whatsappMessage: String(whatsappMessage || '').trim().slice(0, 300),
+      direccion: String(direccion ?? get().direccion ?? '').trim().slice(0, 200),
+      comuna: String(comuna ?? get().comuna ?? '').trim().slice(0, 100),
+      ciudad: String(ciudad ?? get().ciudad ?? '').trim().slice(0, 100),
+      horario: String(horario ?? get().horario ?? '').trim().slice(0, 200),
+      googleMapsUrl: String(googleMapsUrl ?? get().googleMapsUrl ?? '').trim().slice(0, 1000),
+      telefonoContacto: String(telefonoContacto ?? get().telefonoContacto ?? '').trim().slice(0, 40),
+      emailContacto: String(emailContacto ?? get().emailContacto ?? '').trim().slice(0, 160),
+      ...(updatedBy ? { updatedBy: String(updatedBy).trim().toLowerCase().slice(0, 200) } : {}),
+      updatedAt: serverTimestamp(),
+    };
+
     set({ saving: true, error: null });
     try {
       const ref = doc(db, 'settings', 'general');
-      await setDoc(
-        ref,
-        {
-          whatsappNumber: digits,
-          whatsappMessage: (whatsappMessage || '').trim().slice(0, 300),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await setDoc(ref, payload, { merge: true });
       set({
-        whatsappNumber: digits,
-        whatsappMessage: (whatsappMessage || '').trim().slice(0, 300),
+        whatsappNumber: payload.whatsappNumber,
+        whatsappMessage: payload.whatsappMessage,
+        direccion: payload.direccion,
+        comuna: payload.comuna,
+        ciudad: payload.ciudad,
+        horario: payload.horario,
+        googleMapsUrl: payload.googleMapsUrl,
+        telefonoContacto: payload.telefonoContacto,
+        emailContacto: payload.emailContacto,
         saving: false,
       });
     } catch (err) {

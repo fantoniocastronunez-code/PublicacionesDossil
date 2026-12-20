@@ -27,11 +27,12 @@ import {
   MessageCircle,
   Save,
   ExternalLink,
+  MapPin,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 import { db } from '../config/firebase';
 import { useAuthStore } from '../store/useAuthStore';
-import { useSettingsStore, cleanWhatsAppNumber } from '../store/useSettingsStore';
+import { useSettingsStore, cleanWhatsAppNumber, buildGoogleMapsUrl } from '../store/useSettingsStore';
 import { useCompanyStore } from '../store/useCompanyStore';
 import { useVehicleStore } from '../store/useVehicleStore';
 import CompanySettingsForm from '../components/CompanySettingsForm';
@@ -61,6 +62,13 @@ export default function AdminUsers() {
   const {
     whatsappNumber: savedWaNumber,
     whatsappMessage: savedWaMessage,
+    direccion: savedDireccion,
+    comuna: savedComuna,
+    ciudad: savedCiudad,
+    horario: savedHorario,
+    googleMapsUrl: savedMapsUrl,
+    telefonoContacto: savedTelefono,
+    emailContacto: savedEmailContacto,
     saving: savingWa,
     saveWhatsAppSettings,
   } = useSettingsStore();
@@ -106,6 +114,13 @@ export default function AdminUsers() {
 
   const [waNumber, setWaNumber] = useState('');
   const [waMessage, setWaMessage] = useState('Hola, me interesa este vehículo:');
+  const [locDireccion, setLocDireccion] = useState('');
+  const [locComuna, setLocComuna] = useState('');
+  const [locCiudad, setLocCiudad] = useState('');
+  const [locHorario, setLocHorario] = useState('');
+  const [locMapsUrl, setLocMapsUrl] = useState('');
+  const [locTelefono, setLocTelefono] = useState('');
+  const [locEmail, setLocEmail] = useState('');
 
   useEffect(() => {
     setWaNumber(savedWaNumber || '');
@@ -115,19 +130,36 @@ export default function AdminUsers() {
     setWaMessage(savedWaMessage || 'Hola, me interesa este vehículo:');
   }, [savedWaMessage]);
 
+  useEffect(() => {
+    setLocDireccion(savedDireccion || '');
+    setLocComuna(savedComuna || '');
+    setLocCiudad(savedCiudad || '');
+    setLocHorario(savedHorario || '');
+    setLocMapsUrl(savedMapsUrl || '');
+    setLocTelefono(savedTelefono || '');
+    setLocEmail(savedEmailContacto || '');
+  }, [savedDireccion, savedComuna, savedCiudad, savedHorario, savedMapsUrl, savedTelefono, savedEmailContacto]);
+
   const handleSaveWhatsApp = async (e) => {
     e.preventDefault();
     try {
       await saveWhatsAppSettings({
         whatsappNumber: waNumber,
         whatsappMessage: waMessage,
+        direccion: locDireccion,
+        comuna: locComuna,
+        ciudad: locCiudad,
+        horario: locHorario,
+        googleMapsUrl: locMapsUrl,
+        telefonoContacto: locTelefono,
+        emailContacto: locEmail,
         updatedBy: user?.email || SUPER_ADMIN_EMAIL,
       });
       Swal.fire({
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: 'WhatsApp guardado correctamente',
+        title: 'Contacto y ubicación guardados',
         showConfirmButton: false,
         timer: 2500,
       });
@@ -135,6 +167,13 @@ export default function AdminUsers() {
       Swal.fire('Error', err.message, 'error');
     }
   };
+
+  const previewMapsLink = buildGoogleMapsUrl({
+    direccion: locDireccion,
+    comuna: locComuna,
+    ciudad: locCiudad,
+    googleMapsUrl: locMapsUrl,
+  });
 
   const previewWaDigits = cleanWhatsAppNumber(waNumber);
   const previewWaLink =
@@ -446,10 +485,10 @@ export default function AdminUsers() {
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-gray-900 dark:text-white leading-tight">
-                WhatsApp de Contacto
+                WhatsApp, Dirección y Google Maps
               </h2>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                Al presionar <strong>Contactar</strong> en cualquier vehículo, el cliente irá a este WhatsApp con el link directo de la publicación.
+                Información pública para que los clientes te contacten y sepan cómo llegar a la automotora.
               </p>
             </div>
           </div>
@@ -503,32 +542,148 @@ export default function AdminUsers() {
               className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
             />
           </div>
+
+          <div className="md:col-span-2 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1b3b8a] dark:text-blue-400">
+            <MapPin className="w-4 h-4 text-[#dc2626]" />
+            <span>Datos para llegar (pie de página público)</span>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Dirección
+            </label>
+            <input
+              type="text"
+              maxLength={200}
+              value={locDireccion}
+              onChange={(e) => setLocDireccion(e.target.value)}
+              placeholder="Ej: Av. Américo Vespucio 1234"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Comuna
+            </label>
+            <input
+              type="text"
+              maxLength={100}
+              value={locComuna}
+              onChange={(e) => setLocComuna(e.target.value)}
+              placeholder="Ej: Maipú"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Ciudad
+            </label>
+            <input
+              type="text"
+              maxLength={100}
+              value={locCiudad}
+              onChange={(e) => setLocCiudad(e.target.value)}
+              placeholder="Ej: Santiago"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Horario de atención
+            </label>
+            <input
+              type="text"
+              maxLength={200}
+              value={locHorario}
+              onChange={(e) => setLocHorario(e.target.value)}
+              placeholder="Ej: Lun a Vie 9:00 - 18:30 · Sáb 10:00 - 14:00"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Enlace directo Google Maps (opcional)
+            </label>
+            <input
+              type="url"
+              maxLength={1000}
+              value={locMapsUrl}
+              onChange={(e) => setLocMapsUrl(e.target.value)}
+              placeholder="https://maps.app.goo.gl/... (si lo dejas vacío se genera con la dirección)"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Teléfono visible (opcional)
+            </label>
+            <input
+              type="tel"
+              maxLength={40}
+              value={locTelefono}
+              onChange={(e) => setLocTelefono(e.target.value)}
+              placeholder="Ej: +56 9 6362 2812"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Correo público (opcional)
+            </label>
+            <input
+              type="email"
+              maxLength={160}
+              value={locEmail}
+              onChange={(e) => setLocEmail(e.target.value)}
+              placeholder="Ej: contacto@dossil.cl"
+              className="w-full rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-300 dark:border-gray-600 px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-[#1b3b8a] outline-none"
+            />
+          </div>
         </div>
 
         <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
-          {previewWaLink ? (
-            <a
-              href={previewWaLink}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-            >
-              <ExternalLink className="w-4 h-4" />
-              Probar enlace de WhatsApp
-            </a>
-          ) : (
-            <span className="text-xs text-gray-400">
-              Ingresa al menos 8 dígitos para probar el enlace.
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-4">
+            {previewWaLink ? (
+              <a
+                href={previewWaLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                <ExternalLink className="w-4 h-4" />
+                Probar WhatsApp
+              </a>
+            ) : (
+              <span className="text-xs text-gray-400">
+                Ingresa al menos 8 dígitos para probar WhatsApp.
+              </span>
+            )}
+            {previewMapsLink && (
+              <a
+                href={previewMapsLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1b3b8a] dark:text-blue-400 hover:underline"
+              >
+                <MapPin className="w-4 h-4" />
+                Probar Google Maps
+              </a>
+            )}
+          </div>
 
           <button
             type="submit"
             disabled={savingWa}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 bg-[#1b3b8a] hover:bg-[#142c68] text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
           >
             {savingWa ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Guardar WhatsApp
+            Guardar Contacto y Ubicación
           </button>
         </div>
       </form>

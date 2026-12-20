@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useEffect, lazy, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import Navbar from './components/Navbar';
+import LocationFooter from './components/LocationFooter';
 import ProtectedRoute from './components/ProtectedRoute';
 import AssistantWidget from './components/AssistantWidget';
 import Home from './pages/Home';
@@ -143,6 +144,7 @@ function App() {
             />
           </Routes>
         </main>
+        <LocationFooter />
         <AssistantWidget />
       </div>
     </Router>
